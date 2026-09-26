@@ -11,7 +11,7 @@ These steps happen after the transaction is built.
 
 Simulation checks whether the transaction can execute. The button that starts it reads **Run Simulation**.
 
-There is nothing to set up before it runs, and no fields to fill in. The check goes through the same [RPC](/en/glossary#rpc) connection the rest of the site is already using, so it needs no account with any other service and no settings of its own.
+There is nothing to set up before it runs, and no fields to fill in. The site may use a separate [RPC](/en/glossary#rpc) connection for simulation and try another permitted connection if that check is unavailable. This does not change the RPC used to send your transaction; simulation needs no separate account or settings.
 
 It can help detect:
 
@@ -60,7 +60,7 @@ The check did not run to an answer. The site could not reach the network it chec
 
 If there is no **Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
 
-If pressing it keeps giving you the same card with the same sentence about the network, what is in the way is between you and the network rather than in your transaction. There is one thing to try: **set a different [RPC](/en/glossary#rpc) address for this network** in the network selector at the top of the page. A check is only as good as the connection it goes through, and a different address is a different connection.
+If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Check Again** may help; if it keeps failing, check your connection and try another [RPC](/en/glossary#rpc) address for this network in the selector. A simulation that could not finish is not evidence that the transaction itself will fail.
 
 ::: tip An Open Question, Not a Verdict
 
