@@ -109,7 +109,13 @@ If the error is unclear, do not continue to TX Sender with **Continue Anyway** a
 
 :::
 
-In simple mode the failure line tells you what happened and what to try next. It does not show the words the network sent back. Switch to Advanced mode to read those, together with the revert data — that is where an unclear error becomes readable. The notes under the result follow the same rule: simple mode says what was and was not checked, Advanced mode names the methods it was checked with.
+In simple mode, read the failure line for what is known and what to try next. Advanced mode also shows the error returned by the network and any revert data. Sometimes a token gives no reason, so neither mode can tell you why it failed. The notes under the result follow the same rule: simple mode says what was checked; Advanced mode names the methods used.
+
+An older dispatcher may report only `ERC20TransferFailed`: the token's original reason was lost and cannot be recovered from that error. A new rescue uses updated dispatcher code; a donor with an older dispatcher will need a new deployment the next time it is used, with the usual deployment gas cost. This does not mean a transaction has already been sent or a contract deployed for you.
+
+A newer token transfer can return a written reason or an error code. Standard error text and panic codes may be decoded; a custom error code may match names in the site's local reference list, but even one match is only a clue, not proof of the token's reason. A token can also return `false` instead of reverting. If it gives no reason, do not infer one from the balance or the error code. A message about a blocked sender or recipient cannot tell you which address is blocked.
+
+If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer in **TX Builder**, turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
 
 ## Transaction Plan Expired
 
