@@ -143,13 +143,15 @@ Once the transaction is confirmed, the send controls also offer **Erase donor wa
 
 A confirmed transaction is not automatically a finished rescue. For a short while a network can still reshuffle its most recent blocks, and a transaction whose block gets reshuffled away stops having happened at all.
 
-So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. The answer appears in a line below the buttons, and it decides whether four things are allowed: **Finish — Manage Donor Assets**, replacing the donor wallet, erasing it, and erasing the whole rescue session from this browser.
+So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. An answer that needs something from you appears in a line below the buttons; the ordinary wait for the block to become permanent does not, and the text above **Erase keys from this browser** says where that wait stands instead. The answer decides whether four things are allowed: **Finish — Manage Donor Assets**, replacing the donor wallet, erasing it, and erasing the whole rescue session from this browser.
 
 The last three are the ones that leave the donor's private key unrecoverable, so this page speaks of them together — **the three that discard the donor**. Replacing counts because **Generate Wallet** and **Import Wallet** write the new donor over the stored one; see [How to Replace the Donor Wallet](/en/donor-wallet#how-to-replace-the-donor-wallet).
 
+One more thing waits for the same answer, and it has nothing to do with finishing the rescue: the optional share card, covered in [Sharing the Rescue](#sharing-the-rescue).
+
 Two things to know about the check itself:
 
-- **It runs on its own, and keeps asking while the answer is to wait.** While the line says the transaction is not yet permanent, the site checks again by itself every so often, quietly — the line changes only when the answer does. It stops once the answer is final, or after about three times the usual wait for that network, at most an hour and a half. Every other answer stays as it is until you press **Check again** beside it, and pressing it also starts the automatic checks over. Changing the network or the RPC starts a fresh check on its own.
+- **It runs on its own, and keeps asking while the answer is to wait.** While the transaction is not yet permanent, the site checks again by itself every so often, quietly — nothing on the page changes until the answer does. It stops once the answer is final; for as long as this step stays open and the answer is to wait, it keeps asking, with no time limit. Every other answer stays as it is until you press **Check again** beside it, and pressing it also starts the automatic checks over. Changing the network or the RPC starts a fresh check on its own.
 - **It only reads.** It does not send anything, costs no gas, and cannot undo the transaction. If your rescue was sent as more than one transaction, every one of them is checked and the line reports the worst answer, which may not be about the last tx hash you saw.
 
 **Which buttons you have depends on two things: how the send step itself ended, and what this line answers.** Usually the send step is what decides and the line only holds something back. So where an answer below says **Finish — Manage Donor Assets** works, or says anything about the success card — the card the send step shows when the transaction went through — it is describing a send that reported success, which is the ordinary way to arrive here.
@@ -162,33 +164,35 @@ Two of them are the exception, and they are the only two: [The Network Reorganis
 
 One more thing about the buttons themselves: **a button the page has held back tells you why.** Put the mouse on it, tap it, or move to it with the **Tab** key — a held-back button still takes its turn in the tab order, and tapping one opens its reason instead of doing nothing — and the reason appears beside it. **Esc** closes the reason again, and so does moving on to anything else. The answers below quote those reasons without repeating how to reach them.
 
-Every answer the line can give has a section of its own below. Two things are worth knowing before you read them: the good one is silence, and exactly one of them comes with a button that changes something.
+Every answer the check can give has a section of its own below. Two things are worth knowing before you read them: an empty line means nothing is needed from you — the transaction is permanent or on its way there, and the text above **Erase keys from this browser** says which — and exactly one answer comes with a button that changes something.
 
 ### While the Site Is Still Checking
 
-The line reads *Checking that the transaction is permanent…*
+The first check after sending runs quietly, and the line stays empty while it does. After you press **Check again** beside one of the answers below, the line reads *Checking that the transaction is permanent…* until the new answer arrives.
 
-Nothing to do. Wait for it to finish. The **Check again** button appears only after the first answer arrives.
+Nothing to do. Wait for it to finish.
 
 ### When the Line Goes Empty
 
-Nothing at all: the line goes blank, and the **Check again** button disappears with it.
+Nothing at all: the line is blank, and there is no **Check again** button.
 
-This is the outcome you want, and it is worth knowing in advance, because the site says nothing when the answer is yes. An empty space under the buttons means the transaction is [permanent](/en/glossary#permanent-transaction), the rescue is as finished as anything on a blockchain gets, and the donor wallet can now be erased.
+The line is empty in two of the answers, and both are good news: the transaction is [permanent](/en/glossary#permanent-transaction), or it is on its way there and nothing is needed from you — see the next section. The text above **Erase keys from this browser** tells them apart. Once it says *The rescue transaction went through, and the network has confirmed it is permanent.*, the rescue is as finished as anything on a blockchain gets, and the donor wallet can now be erased.
 
-### Not Yet Permanent — Wait and Check Again
+### Not Yet Permanent — Nothing to Do but Wait {#not-yet-permanent-wait-and-check-again}
 
-The line reads *The transaction is on the blockchain but not yet permanent. For a while a network can still reshuffle its most recent blocks — anywhere from a few seconds to about half an hour, depending on the network — and until that settles the rescue could be undone. Wait, then check again.*
+The line under the buttons stays empty. The text above **Erase keys from this browser** ends *…and erasing them waits until the network confirms the rescue is permanent.*
 
-On a network where the site knows how long this usually takes, the line adds that too — for example *On this network that usually takes about 20 minutes from when the transaction was sent.*
+If you press one of the three that discard the donor anyway, its dialog refuses and says why: *The transaction is on the blockchain but not yet permanent. For a while a network can still reshuffle its most recent blocks — anywhere from a few seconds to about half an hour, depending on the network — and until that settles the rescue could be undone. Wait, then check again.*
+
+On a network where the site knows how long this usually takes, the dialog adds that too — for example *On this network that usually takes about 20 minutes from when the transaction was sent.*
 
 Your transaction is on the blockchain and everything is going the way it should. **Finish — Manage Donor Assets** works normally, so you can go on and withdraw the donor's leftovers. The only things being held back are the three that discard the donor: replacing the donor wallet, erasing it, and erasing the whole rescue session.
 
-You do not have to press anything: while this line is showing, the site checks again by itself, and the line goes empty once the transaction is permanent. **Check again** asks right away if you would rather not wait for the next automatic check. You do not have to sit and watch it either: this state holds back only the three that discard the donor, so if you are not erasing or replacing anything, press **Finish — Manage Donor Assets** and carry on.
+You do not have to press anything: the site checks again by itself, and once the transaction is permanent the text above **Erase keys from this browser** changes to say so. You do not have to sit and watch it either: this state holds back only the three that discard the donor, so if you are not erasing or replacing anything, press **Finish — Manage Donor Assets** and carry on.
 
 ::: tip This Is Normal, Not an Error
 
-Every transaction on every network passes through this state. Seeing it does not mean anything went wrong, and there is nothing to fix — the network simply has not put enough blocks on top of yours yet. How long that takes depends on the network — seconds on some, up to about half an hour on others. The figure the line gives is a usual time, not a deadline: a transaction that takes longer has not gone wrong.
+Every transaction on every network passes through this state. Being in it does not mean anything went wrong, and there is nothing to fix — the network simply has not put enough blocks on top of yours yet. How long that takes depends on the network — seconds on some, up to about half an hour on others. The figure the dialog gives is a usual time, not a deadline: a transaction that takes longer has not gone wrong.
 
 :::
 
@@ -202,7 +206,7 @@ What it means:
 
 - **The transaction is on the blockchain.** That much is settled rather than hoped for. Nothing here says your rescue went wrong, and nothing here is a reason to send it again.
 - **The success card stays.** Nothing has refuted it, and a number the page could not read is not news.
-- **Finish — Manage Donor Assets works.** You can go on and withdraw the donor's leftovers, exactly as in [Not Yet Permanent — Wait and Check Again](#not-yet-permanent-wait-and-check-again) above.
+- **Finish — Manage Donor Assets works.** You can go on and withdraw the donor's leftovers, exactly as in [Not Yet Permanent — Nothing to Do but Wait](#not-yet-permanent-wait-and-check-again) above.
 - **The three that discard the donor are held back.** Replacing the donor wallet, erasing it and erasing the whole rescue session each ask for proof that the rescue can no longer be undone — and that proof is the one thing missing.
 - **Retry — Back to TX Builder is not offered**, because nothing has been refuted. Sending the rescue a second time would spend gas on a transaction that is already in a block.
 
@@ -550,9 +554,9 @@ it ends follows the line described in
 [After Sending: Is the Transaction Permanent?](#after-sending-is-the-transaction-permanent). Until
 that check has confirmed the rescue is permanent, the text adds that erasing waits for that
 confirmation. Once the check confirms it, the text says instead that the network has confirmed the
-rescue is permanent and that you can erase them now. Go by this text, not by the line: the line can
-also be empty right after sending, before the check has answered, and an empty line then does not
-mean the rescue is permanent.
+rescue is permanent and that you can erase them now. Go by this text, not by the line: the line is
+empty while the check is still answering and while the transaction is on its way to becoming
+permanent, so an empty line does not by itself mean the rescue is permanent.
 
 Pressing it opens a dialog titled **Erase the rescue session?**, with **Keep them for now** and
 **Erase and reload**. Nothing is deleted until you choose **Erase and reload**, and not even then
@@ -579,6 +583,27 @@ them back. If you might still need them — a second rescue on the same wallet, 
 did not cover — keep them somewhere of your own before you press **Erase and reload**.
 
 :::
+
+## Sharing the Rescue
+
+After a send that went through, the site can make a picture of what the rescue saved, for you to post. It is optional and changes nothing about the rescue. The site calls it a share card, and it is not the success card described above.
+
+There is no button to make it: the card waits for the same proof as the erase above, and makes itself once that proof arrives. Until the check described in [After Sending: Is the Transaction Permanent?](#after-sending-is-the-transaction-permanent) has confirmed the rescue — what this page calls [permanent](/en/glossary#permanent-transaction) — nothing about the card appears at all. The card has no check of its own: it follows that one. If the site cannot back a card with what it read of the rescue, or the picture cannot be drawn, nothing appears either, and that says nothing about the rescue itself.
+
+Once the card is ready, it opens over the page in a window titled **Share your rescue**, once for each transaction. The window says what the card is: *An image of what this rescue saved, ready to post anywhere. It shows the amounts, the network and the date — never an address or a transaction hash.* If another window is open on the page at that moment, the card waits for it to close. The window covers the warning under the result for as long as it is open, so it repeats that warning under its buttons.
+
+Under the card are the ways to take it elsewhere: **Download PNG**, **Copy image**, **Share…** and **Post on X**. **Copy image** and **Share…** appear only in a browser that can do them, so a missing one is not an error. The site publishes nothing on its own: where the picture goes is up to you. About X the window adds: *X cannot take an image from a link: download the card first, then attach it to your post.*
+
+Close the window with **Close**, the Escape key, or a click outside it. A **Share your rescue** button stays in the result card and opens the same card again. The window does not open by itself a second time for the same transaction — not after you leave the step and come back, and not after a reload.
+
+How to read what the card says:
+
+- **A dollar total is an estimate.** The window says so under the card: *≈ — valued at current prices (DefiLlama, CoinGecko), not at the moment of the rescue.*
+- **A plus after the total means it is not everything.** *+ — some rescued assets have no price here and are not in the total.*
+- **The card can show less than the rescue moved, and that says nothing about the rescue itself.** It states only amounts the rescue contract measured itself, and it names a token only from a verified list. Assets reported only by the token's own transfer log — NFTs among them — are left off the card, and the window counts them in a line of its own.
+- **The picture is in English**, whichever language the site is set to.
+
+A **Remove Delegation** send moves no assets, so it gets no card at all. Nor does a result saved by an earlier version of the site, from before it kept a record of what a rescue delivered.
 
 ## If Sending Fails
 

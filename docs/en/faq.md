@@ -31,7 +31,7 @@ After successful simulation, on the Fund Donor step. The site shows **Total to F
 
 ## What should I do after a successful rescue?
 
-Check recipient balance, save the tx hash, withdraw leftovers from the donor, and stop using the compromised key. Erasing the donor wallet is the one step that waits: the line under the send buttons has to go empty first, which is how the site says the transaction is permanent.
+Check recipient balance, save the tx hash, withdraw leftovers from the donor, and stop using the compromised key. Erasing the donor wallet is the one step that waits: the text above **Erase keys from this browser** has to say the network has confirmed the rescue is permanent first. The site keeps checking that by itself for as long as the sending step is open; there is nothing to press.
 
 ## The transaction is confirmed. Why can I not erase the donor wallet?
 

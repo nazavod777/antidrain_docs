@@ -69,6 +69,15 @@
   --color-success-border: rgba(var(--color-success-rgb), 0.28);
   --color-success-text: #6ee7b7;
 
+  /* What a copy control wears while "Copied" is on screen, on every surface that copies — one owner,
+     so the confirmation reads the same in the header, a card or a toolbar (owner's call, 02.10.2026).
+     Green because a copy that landed is a success, but a tint rather than a fill: it lasts a second
+     or two inside a grey UI and must not outshout the controls around it. The check mark and the
+     "Copied" wording carry the state too, so nothing rests on the hue. */
+  --color-copied-text: var(--color-success-text);
+  --color-copied-bg: rgba(var(--color-success-rgb), 0.12);
+  --color-copied-border: rgba(var(--color-success-rgb), 0.34);
+
   --color-border: #222234;
   --color-border-hover: #2e2e44;
 
@@ -282,6 +291,9 @@
     --color-success-border: CanvasText;
     --color-success-text: CanvasText;
 
+    --color-copied-bg: Canvas;
+    --color-copied-border: CanvasText;
+
     --color-border: CanvasText;
     --color-border-hover: CanvasText;
 
@@ -428,6 +440,14 @@
   .send-ctrls__btn--finish:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .send-ctrls__btn--retry:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .send-ctrls__replace:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
+  /* The fifth sender button, and the gate's again (02.10.2026): the success card's erase took
+     Finish's success fill on hover and failed `npm run lint` on that pair. It is never disabled, so
+     only the two padding exclusions apply, and they lift it to (0,4,0) over its own (0,2,0). */
+  .tx-sender__wipe-btn:hover:not([inert]):not([hidden]),
+  /* The share card's primary action (02.10.2026), named at rest and on hover because both carry
+     the accent fill; the gate found the pair before anything shipped. */
+  .share-card__btn--primary:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
+  .share-card__btn--primary:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .cxp__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .cxp__network-review-btn:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .permit-wallet-card__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),

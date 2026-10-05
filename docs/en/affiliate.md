@@ -36,6 +36,8 @@ When a user opens the site with that link, AntiDrain saves your address locally 
 
 If the user's browser already has another affiliate wallet saved, the new address usually does not replace the old one. The user can clear the saved address on `/affiliate`.
 
+The affiliate wallet is also written into the rescue contract the first time one is created for a donor wallet. When the same donor wallet rescues again on the same network and AntiDrain finds that contract, it reuses it instead of paying to create a new one, and the reused contract keeps the affiliate wallet it was created with. That holds even if the browser no longer has the link saved, the user opened a private window, cleared the saved address, or opened a different affiliate link since. A new donor wallet starts from whatever the browser has saved at that moment.
+
 ::: info Fee Split Only
 
 At the fee shown in [Service Fees](/en/service-fees), the affiliate link does not increase the user's total fee. It only changes how an existing fee is split between protocol and affiliate. The **Fund Donor** step shows the rate that applies to your rescue and the calculation made from it; what is finally collected is settled while the transaction runs.
