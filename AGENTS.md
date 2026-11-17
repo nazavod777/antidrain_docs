@@ -65,7 +65,7 @@ one file per locale, and the old path stopped existing. Quote the `.ts` source
 and the next reshuffle costs you nothing.
 
 The six workflow steps, in order (`src/types/workflow/primitives.ts`,
-`src/components/StepNav/StepNav.tsx`):
+`src/constants/workflowSteps.ts`):
 
 | # | EN | RU |
 | --- | --- | --- |

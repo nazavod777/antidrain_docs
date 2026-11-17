@@ -85,7 +85,7 @@ Fields:
 
 - **NFT Contract** — the collection address.
 - **Token ID(s)** — the item's number inside the collection, for example `42`.
-- **Recipient Address**.
+- **Recipient Address** — the address of the new safe wallet where you want to keep the NFT.
 
 The fee here is not a percentage but [fee units](/en/glossary#fee-unit): one per NFT transfer.
 
@@ -100,7 +100,7 @@ Fields:
 - **NFT Contract**.
 - **Token ID(s)** — one number or several separated by commas: `42` or `1,2,3`.
 - **Transfer Amount(s)** — correspondingly `10` or `1,5,2`. The order must match the order of the IDs.
-- **Recipient Address**.
+- **Recipient Address** — the address of the new safe wallet where you want to keep the NFTs.
 
 ![The ERC-1155 transfer form: NFT Contract, Recipient Address, Token ID(s) hinted as "e.g. 42 or 1,2,3" and Transfer Amount(s) hinted as "e.g. 10 or 1,5,2".](/screenshots/en/08-tx-erc1155.webp)
 
@@ -140,11 +140,11 @@ The [Custom Transaction](#custom-transaction) form has no recipient field, so it
 
 ::: warning The Donor Is a Stop, Not a Destination
 
-Assets sent to the donor land on the wallet whose private key this browser is holding — and that is the wallet the site later offers to [erase](/en/donor-wallet#how-to-erase-the-donor-wallet) and to [replace](/en/donor-wallet#how-to-replace-the-donor-wallet). Both of those destroy that key, and whatever is still sitting at that address when they do stays there for good.
+For an ERC-721 or ERC-1155 transfer, leave **donor** off. In **Recipient Address**, enter the address of the new safe wallet you prepared in [Before You Start](/en/prepare). The NFT will go straight there.
 
-So a rescue that sends to the donor is not finished when the transaction confirms. Move the assets on to your own new safe wallet through [Donor Asset Withdrawal](/en/asset-manager), and keep the donor's **Export Backup** file until you have. That is one transaction more, and gas for it, than sending straight to your own address.
+If the assets are already on the donor, [Donor Asset Withdrawal](/en/asset-manager) can send only the network’s native coin and ERC-20 tokens. To move an NFT, open the donor account in a wallet that supports that NFT and send it to your safe address. Sending from the donor costs additional gas.
 
-If you already have the new safe wallet that [Before You Start](/en/prepare) asks you to prepare, put its address in the field and leave the toggle alone.
+Save the donor’s **Export Backup** file and keep it until you have checked that all the assets arrived in your safe wallet. [Erasing](/en/donor-wallet#how-to-erase-the-donor-wallet) or [replacing](/en/donor-wallet#how-to-replace-the-donor-wallet) the donor removes its key from this browser.
 
 :::
 
