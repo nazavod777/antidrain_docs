@@ -34,7 +34,7 @@ If this browser is already holding a donor wallet, **Generate Wallet** does not 
 If you already have a donor:
 
 1. Press **Import Wallet**.
-2. Paste the private key or another supported format.
+2. Paste the private key or the mnemonic — or, to restore a donor you backed up, press **Open Backup File** and choose the file **Export Backup** saved. The site checks that the key and the mnemonic in the file open the address written in it, and refuses the file if they do not. It cannot tell whether that address is your donor, so compare it with the donor address you know in the next step.
 3. Check the address.
 4. Press **Export Backup** if this donor is new to you.
 
