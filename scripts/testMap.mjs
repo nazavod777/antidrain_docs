@@ -94,7 +94,15 @@ export const SCRIPTS = [
     tier: "structural",
     selfTests: true,
     implements: "docs/.vitepress/scripts/check-contrast.mjs",
-    covers: "every text/surface pair in both themes against WCAG, read out of tokens.css and light.css",
+    // Every file the check opens. The audit holds this equal to the check's own THEME_FILES and
+    // requires each path to route to the check, so a theme file it starts reading cannot be edited
+    // with the fast loop sent somewhere else.
+    reads: [
+      "docs/.vitepress/theme/tokens.css",
+      "docs/.vitepress/theme/light.css",
+      "docs/.vitepress/theme/vp-bridge.css",
+    ],
+    covers: "every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css",
     cost: "~0.1 s",
   },
   {
@@ -154,7 +162,7 @@ export const SCRIPTS = [
     selfTests: true,
     inBuild: true,
     implements: "docs/.vitepress/scripts/check-layout.mjs",
-    covers: "a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, and a probe proving a mid-run failure still exits",
+    covers: "a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, and a probe proving a mid-run failure still exits",
     cost: "~39 s, once dist exists — most of the build",
   },
   {
@@ -265,9 +273,14 @@ export const RULES = [
     why: "The second theme's values. Both themes are mandatory and both are checked, in the fast loop for contrast and in the browser for layout.",
   },
   {
+    prefix: "docs/.vitepress/theme/vp-bridge.css",
+    scripts: ["check:contrast", "check:layout", "build"],
+    why: "Maps every --vp-* variable VitePress paints onto the site's tokens, so it decides the colours of link hover, inline code and the search dialog. The contrast check reads it in the fast loop; the browser measures what it draws.",
+  },
+  {
     prefix: "docs/.vitepress/theme/",
     scripts: ["check:layout", "build"],
-    why: "The rest of the theme is layout, prose and the VitePress bridge: no static check reads them, and a rendered page is the only evidence.",
+    why: "The rest of the theme is layout and prose: no static check reads it, and a rendered page is the only evidence.",
   },
   {
     prefix: "docs/.vitepress/pages.ts",
@@ -670,7 +683,7 @@ export function renderTierTable() {
  * `npm run test:for -- --write` runs the self-test first, without the flag, so a stale table that
  * failed the self-test would make the one command that fixes it unreachable.
  */
-export function auditMap({ packageScripts, files, testingDoc }) {
+export function auditMap({ packageScripts, files, testingDoc, checkReads = {} }) {
   const fails = [];
   const warns = [];
   const add = (list, code, detail) => list.push(`${code}: ${detail}`);
@@ -714,6 +727,29 @@ export function auditMap({ packageScripts, files, testingDoc }) {
     for (const counterpart of missingLocaleCounterpart(rule, RULES)) {
       add(warns, "unlocalised-rule", counterpart);
     }
+  }
+
+  // What a check opens, against what the map says it opens — and every one of those paths routed to
+  // it. `checkReads` comes from the checks themselves (testFor.mjs imports the lists), so a file the
+  // check starts reading and the map does not know about is drift rather than a silent miss.
+  for (const script of SCRIPTS) {
+    if (!script.reads) continue;
+    const declared = checkReads[script.name];
+    if (!Array.isArray(declared)) {
+      add(fails, "reads-drift", `"${script.name}" declares what it reads, and the check's own list was not supplied`);
+    } else {
+      const theirs = [...declared].sort().join(", ");
+      const ours = [...script.reads].sort().join(", ");
+      if (theirs !== ours) {
+        add(fails, "reads-drift", `"${script.name}" reads ${theirs}, and the map says ${ours}`);
+      }
+    }
+    for (const path of script.reads) {
+      if (!files.includes(path)) add(fails, "dead-prefix", `"${script.name}" reads ${path}, which this repository does not have`);
+    }
+  }
+  for (const unrouted of findUnroutedReads(SCRIPTS, RULES)) {
+    add(fails, "unrouted-read", unrouted);
   }
 
   for (const stale of findStaleDistRules(RULES, SCRIPTS)) {
@@ -970,6 +1006,22 @@ export function findSelfTestDrift(script, command) {
 }
 
 /**
+ * Files a check opens that a change can reach without the plan naming that check.
+ *
+ * The map routes paths to checks, and the checks decide for themselves what they open; nothing tied
+ * the two together, so when the contrast check started reading `vp-bridge.css` an edit to that file
+ * was still routed to the browser alone and the fast loop never saw it. Pure and exported so the
+ * self-test can hand it a map that forgot one.
+ */
+export function findUnroutedReads(scripts, rules) {
+  return scripts.flatMap((script) =>
+    (script.reads ?? [])
+      .filter((path) => !rules.some((rule) => claims(normalizePath(path), rule.prefix) && rule.scripts.includes(script.name)))
+      .map((path) => `${path} is read by "${script.name}", and no rule that claims it names that check`),
+  );
+}
+
+/**
  * Rules that would have you run a dist-reading check without building first.
  *
  * `check:urls` and `check:layout` both read `docs/.vitepress/dist/`, and neither has any idea how
@@ -1108,6 +1160,7 @@ function buildValidSnapshot() {
   const files = [
     ...RULES.map((rule) => fileFor(rule.prefix)),
     ...SCRIPTS.map((script) => script.implements).filter((path) => path),
+    ...SCRIPTS.flatMap((script) => script.reads ?? []),
     ...NO_TESTS.map((entry) => fileFor(entry.prefix)),
     ...MANUAL.flatMap((item) => item.prefixes.map(fileFor)),
     ...MANUAL.map((item) => item.run.match(/^[\w./-]+\.md/u)?.[0]).filter((path) => path),
@@ -1147,6 +1200,10 @@ function buildValidSnapshot() {
     packageScripts,
     files,
     testingDoc: [TABLE_START_MARKER, renderTierTable(), TABLE_END_MARKER].join("\n"),
+    // The checks' own lists, agreeing with the map.
+    checkReads: Object.fromEntries(
+      SCRIPTS.filter((script) => script.reads).map((script) => [script.name, [...script.reads]]),
+    ),
   };
 }
 
@@ -1350,6 +1407,38 @@ export function selfTest() {
 
   if (fails.length > 0) {
     throw new Error(`Self-test snapshot should audit clean, got: ${fails.join("; ")}`);
+  }
+
+  // What a check opens: the map's list against the check's own, and each path routed to the check.
+  const contrastReads = valid.checkReads["check:contrast"];
+  if (!contrastReads?.some((path) => path.endsWith("vp-bridge.css"))) {
+    throw new Error("Self-test: the snapshot does not know that check:contrast reads vp-bridge.css.");
+  }
+  expectFailure(
+    "a check that reads a theme file the map does not list",
+    { ...valid, checkReads: { ...valid.checkReads, "check:contrast": [...contrastReads, "docs/.vitepress/theme/base.css"] } },
+    "reads-drift",
+  );
+  expectFailure(
+    "a check whose own list of what it reads was not supplied",
+    { ...valid, checkReads: {} },
+    "reads-drift",
+  );
+  expectFailure(
+    "a file the check reads that the repository does not have",
+    { ...valid, files: valid.files.filter((file) => !file.endsWith("vp-bridge.css")) },
+    "dead-prefix",
+  );
+  const forgotten = RULES.filter((rule) => rule.prefix !== "docs/.vitepress/theme/vp-bridge.css");
+  const unrouted = findUnroutedReads(SCRIPTS, forgotten);
+  if (unrouted.length !== 1 || !unrouted[0].startsWith("docs/.vitepress/theme/vp-bridge.css is read by \"check:contrast\"")) {
+    throw new Error(`Self-test: a read file that routes only to the browser was ${JSON.stringify(unrouted)}`);
+  }
+  if (findUnroutedReads(SCRIPTS, RULES).length !== 0) {
+    throw new Error("Self-test: the real map leaves a file check:contrast reads unrouted.");
+  }
+  if (!rulesFor("docs/.vitepress/theme/vp-bridge.css").some((rule) => rule.scripts.includes("check:contrast"))) {
+    throw new Error("Self-test: an edit to vp-bridge.css must reach check:contrast.");
   }
 
   const [firstScript] = SCRIPTS;

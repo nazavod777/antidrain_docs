@@ -20,7 +20,7 @@
   --vp-nav-bg-color: var(--color-bg-primary);
   --vp-nav-screen-bg-color: var(--color-bg-primary);
   --vp-local-nav-bg-color: var(--color-bg-primary);
-  --vp-backdrop-bg-color: var(--color-scrim);
+  --vp-backdrop-bg-color: var(--color-overlay-scrim);
 
   /* --- text ----------------------------------------------------------- */
   --vp-c-text-1: var(--color-text-primary);
@@ -33,11 +33,14 @@
   --vp-c-gutter: var(--color-border);
 
   /* --- brand ---------------------------------------------------------
-     brand-1 is the text/link weight, brand-2 the fill, brand-3 the hover
-     fill. In light mode these are three different teals for contrast
-     reasons; in dark mode brand-1 collapses onto the accent. */
+     brand-1 is the link colour and brand-2 its HOVER colour: VitePress reads
+     brand-2 as text in every place it reads it at all — prose links, callout
+     links, the doc footer, the flyout, the 404 page. It used to point at the
+     fill, which is 3.01:1 on white; it takes the text-weight hover step now.
+     brand-3 is VitePress's button fill, overridden below by the button tokens
+     but kept on the hover fill for anything that still reads it. */
   --vp-c-brand-1: var(--color-accent-text);
-  --vp-c-brand-2: var(--color-accent);
+  --vp-c-brand-2: var(--color-accent-text-hover);
   --vp-c-brand-3: var(--color-accent-hover);
   --vp-c-brand-soft: var(--color-accent-dim);
   --vp-c-brand: var(--color-accent);
@@ -154,7 +157,7 @@
   --vp-code-bg: var(--color-accent-dim);
   --vp-code-color: var(--color-accent-text);
   --vp-code-link-color: var(--color-accent-text);
-  --vp-code-link-hover-color: var(--color-accent-hover);
+  --vp-code-link-hover-color: var(--color-accent-text-hover);
   --vp-code-copy-code-bg: var(--color-bg-card);
   --vp-code-copy-code-hover-bg: var(--color-bg-card-hover);
   --vp-code-copy-code-border-color: var(--color-border);
@@ -175,22 +178,25 @@
   --vp-local-search-result-bg: var(--color-bg-card);
   --vp-local-search-result-border: var(--color-border);
   --vp-local-search-result-selected-bg: var(--color-bg-card-hover);
-  --vp-local-search-result-selected-border: var(--color-accent-border);
+  /* The selected result is marked by this border, so it is a control
+     boundary and needs 3:1 — the translucent accent-border was 1.4:1 on the
+     light dialog. The same text-weight teal every accent boundary here uses. */
+  --vp-local-search-result-selected-border: var(--color-accent-text);
   --vp-local-search-highlight-bg: var(--color-accent);
-  --vp-local-search-highlight-text: var(--color-on-accent);
+  --vp-local-search-highlight-text: var(--color-text-on-accent);
 
   /* --- buttons -------------------------------------------------------
      Accent-filled buttons carry an accent-text border so the control
      boundary clears 3:1 independently of the fill — required in light
      mode, harmless in dark. */
   --vp-button-brand-bg: var(--color-accent);
-  --vp-button-brand-text: var(--color-on-accent);
+  --vp-button-brand-text: var(--color-text-on-accent);
   --vp-button-brand-border: var(--color-accent-text);
   --vp-button-brand-hover-bg: var(--color-accent-hover);
-  --vp-button-brand-hover-text: var(--color-on-accent);
+  --vp-button-brand-hover-text: var(--color-text-on-accent);
   --vp-button-brand-hover-border: var(--color-accent-text);
   --vp-button-brand-active-bg: var(--color-accent);
-  --vp-button-brand-active-text: var(--color-on-accent);
+  --vp-button-brand-active-text: var(--color-text-on-accent);
   --vp-button-brand-active-border: var(--color-accent-text);
 
   --vp-button-alt-bg: var(--color-bg-card);

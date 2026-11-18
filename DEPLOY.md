@@ -57,14 +57,14 @@ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 
 | Check | What it protects |
 | --- | --- |
-| `npm run check:contrast` | Every text/surface pair in **both** themes against WCAG (4.5:1 body, 3:1 focus rings), and that no focus ring is built from a translucent colour. Reads the real values out of `tokens.css` and `light.css`. |
+| `npm run check:contrast` | Every text/surface pair in **both** themes against WCAG (4.5:1 text, 3:1 focus rings and control boundaries), including VitePress's hover and search states, and that no focus ring is built from a translucent colour. Reads the active declarations of `tokens.css`, `light.css` and `vp-bridge.css` — comments stripped, conditional blocks ignored, the ring resolved through its `var()` chain — and fails on any value it cannot parse rather than measuring something else. |
 | `npm run check:slugs` | All 224 heading anchors the previous GitBook site deployed, plus the 98 recorded for the pages written since, still resolve. Fixtures: `deployed-anchors.json` and `post-migration-anchors.json`, both under `docs/.vitepress/scripts/fixtures/`. A page that appears in `pages.ts` and in neither fixture fails the check until it is declared in `POST_MIGRATION_PAGES` with a reason and recorded with `npm run check:slugs -- --record`. |
 | `npm run check:parity` | The RU and EN trees stay structurally 1:1 — same heading levels, same table shapes, and callouts matching in type, order **and what they wrap**, and the same images in the same order. Also fails any callout with no title (an untitled one renders the English type name) and any image with no alt text. Compares structure only, never wording. |
 | `npm run check:anchors` | Every in-content `#fragment` link resolves to a heading that exists. VitePress checks the page but not the fragment, so a wrong anchor silently drops the reader at the top of the page. |
 | `npm run test:for -- --audit` | That the test map still describes this repository: every path claimed by a rule or by a documented gap, every check reachable from its own source, the `lint` chain, the `--self-test` pairing and the build's own sub-checks matching `package.json`, and the tier table in `TESTING.md` matching `scripts/testMap.mjs`. `TESTING.md` § When the map is wrong lists all twelve failures. |
 | VitePress dead-link check | Internal links. Relative links break because pages are rewritten into directories — always link `/ru/page`, never `page.md`. |
 | `npm run check:urls` | All 63 live URLs are backed by a file, including the legacy `*.html` redirect stubs. The page list comes from `docs/.vitepress/pages.ts`, so it cannot fall behind the sidebar. |
-| `npm run check:layout` | Drives a real browser over every page URL in `dist/`: no horizontal page scroll, no touch target under 44px below 960px, no axe (WCAG 2.1 AA) violations, no console errors, `prefers-reduced-motion` actually suppressing transitions, and no label lost to forced-colors mode. The ten layout types get six widths in dark and the two extremes (390, 1440) in light; every other URL is swept at 390, 1024 and 1440 in dark and 390 and 1440 in light; axe runs at 390 and 1440 in both themes on every page — the matrix is under "Named gaps". Each navigation is its own browser context, eight at a time by default (`--concurrency <n>`, `1` for a sequential run), and findings print in page, theme, width order whatever finished first. Before measuring, it proves its own teardown: a child process runs real navigations, one of them throws, and the child must exit non-zero by itself within 30 s, or the gate fails rather than risk hanging CI. It serves `dist` with GitHub Pages' resolution order, so URL behaviour matches production. |
+| `npm run check:layout` | Drives a real browser over every page URL in `dist/`: no horizontal page scroll, no touch target under 44px below 960px, no axe (WCAG 2.1 AA) violations, no console errors, `prefers-reduced-motion` actually suppressing transitions, no label lost to forced-colors mode, and every text in the open local-search dialog legible once composited through VitePress's opacity fades. The ten layout types get six widths in dark and the two extremes (390, 1440) in light; every other URL is swept at 390, 1024 and 1440 in dark and 390 and 1440 in light; axe runs at 390 and 1440 in both themes on every page — the matrix is under "Named gaps". Each navigation is its own browser context, eight at a time by default (`--concurrency <n>`, `1` for a sequential run), and findings print in page, theme, width order whatever finished first. Before measuring, it proves its own teardown: a child process runs real navigations, one of them throws, and the child must exit non-zero by itself within 30 s, or the gate fails rather than risk hanging CI. It serves `dist` with GitHub Pages' resolution order, so URL behaviour matches production. |
 
 Seven of the eight are npm scripts of ours, and every one of those runs its own
 `--self-test` immediately before the real check, inside the same npm script
@@ -99,10 +99,10 @@ that passes says nothing about what it never looked at.
 - **A targeted `check:layout` run is not the gate.** `--page <url>` and
   `--changed <path>` narrow the set of pages — never the set of checks per page:
   every named page gets the full depth, six dark widths, two light widths and
-  axe at 390 and 1440, even one the gate only sweeps. Two things are
+  axe at 390 and 1440, even one the gate only sweeps. Three things are
   structurally outside a targeted run, and the run prints a line for each: the
-  `prefers-reduced-motion` pass and the forced-colors pass. Both are fixed
-  extra passes on one URL rather than per-page checks.
+  `prefers-reduced-motion` pass, the forced-colors pass and the search-dialog
+  pass. All three are fixed extra passes on one URL rather than per-page checks.
   Both themes *are* covered, because the theme loop runs inside the page loop. A
   `--changed` path that is not page markdown escalates the run back to the full
   gate, since a token or a script is not localised to one URL. Every run prints

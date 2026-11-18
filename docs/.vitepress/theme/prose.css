@@ -484,7 +484,7 @@
   border: 1px solid var(--color-accent-text);
   border-radius: var(--radius-md);
   background: var(--color-accent);
-  color: var(--color-on-accent);
+  color: var(--color-text-on-accent);
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -495,7 +495,7 @@
 
 .VPNavBarMenu .VPNavBarMenuLink:hover {
   background: var(--color-accent-hover);
-  color: var(--color-on-accent);
+  color: var(--color-text-on-accent);
   box-shadow: 0 0 24px rgba(var(--color-accent-rgb), 0.25);
   transform: translateY(-1px);
 }
@@ -512,7 +512,7 @@
    :not(), which take the specificity of their heaviest argument — a plain
    two-class selector loses to it. Specificity, not !important. */
 .VPNavBarMenu .VPNavBarMenuLink.vp-external-link-icon.VPLink::after {
-  color: var(--color-on-accent);
+  color: var(--color-text-on-accent);
 }
 
 /* VitePress's own locale switchers are redundant: LangToggle.vue provides the
@@ -591,6 +591,33 @@
    Search works on every real docs page. */
 .Layout:has(.docs-landing) .VPNavBarSearch {
   display: none;
+}
+
+/* The detailed search list fades every unselected excerpt to `opacity: 50%`
+   (VPLocalSearchBox). Composited, that is 2.46:1 on the light dialog, and no
+   colour can survive it: even black at 50% over white is 3.95:1. So the
+   excerpt keeps full opacity and steps back by colour instead, the way the
+   rest of this theme de-emphasises copy. The selected result is still marked
+   by its accent border and accent title. `check:layout` opens this dialog and
+   measures every text in it composited.
+
+   Four classes, because VitePress's own rules are scoped `.excerpt[data-v-…]`
+   (0,2,0) and `.result.selected .excerpt[data-v-…]` (0,4,0); this one has to
+   beat the first and only ever matches where the second does not. */
+.VPLocalSearchBox .result:not(.selected) .excerpt {
+  opacity: 1;
+  color: var(--color-text-muted);
+}
+
+/* The `#` in front of a section result is the only mark that tells a section
+   apart from a whole page, and VitePress fades it to `opacity: 0.5` in the
+   accent: 3.57:1 on the dark dialog, 2.11:1 on the light one, measured
+   composited by `check:layout`. Same remedy as the excerpt — full opacity, and
+   the muted step for the quiet. The selected result keeps VitePress's own
+   `!important` accent on it. Three classes to beat `.title-icon[data-v-…]`. */
+.VPLocalSearchBox .titles .title-icon {
+  opacity: 1;
+  color: var(--color-text-muted);
 }
 
 /* --- root language-picker landing ----------------------------------------

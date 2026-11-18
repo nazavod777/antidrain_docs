@@ -19,6 +19,9 @@ import {
   rulesFor,
   selfTest,
 } from "./testMap.mjs";
+// What the contrast check opens, from the check itself: importing it runs nothing (its main() is
+// guarded), and the audit holds the map's `reads` equal to this list.
+import { THEME_FILES as CONTRAST_THEME_FILES } from "../docs/.vitepress/scripts/check-contrast.mjs";
 
 /**
  * "I changed these files — what do I have to run?"
@@ -251,6 +254,9 @@ function runAudit() {
     packageScripts: JSON.parse(readFileSync("package.json", "utf8")).scripts ?? {},
     files: listRepositoryFiles(),
     testingDoc: readTestingDoc(),
+    checkReads: {
+      "check:contrast": CONTRAST_THEME_FILES.map((file) => `docs/.vitepress/theme/${file}`),
+    },
   });
 
   for (const warning of warns) console.warn(`WARN ${warning}`);

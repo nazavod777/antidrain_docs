@@ -29,7 +29,7 @@ html {
 
 ::selection {
   background: var(--color-accent);
-  color: var(--color-on-accent);
+  color: var(--color-text-on-accent);
 }
 
 ::-webkit-scrollbar {

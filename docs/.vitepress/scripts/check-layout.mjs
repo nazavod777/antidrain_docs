@@ -32,9 +32,9 @@
  * makes this safe is one-directional: **a targeted run narrows the set of
  * PAGES and never the set of checks per page.** Every targeted page gets full
  * depth, even one the gate only sweeps. The one thing structurally outside a
- * targeted run is the pair of fixed extra passes — reduced motion and forced
- * colours — and the run says so in its own success line. A targeted run is not
- * the gate.
+ * targeted run is the fixed extra passes — reduced motion, forced colours and
+ * the open search dialog — and the run says so in its own success line. A
+ * targeted run is not the gate.
  */
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -139,6 +139,334 @@ const FORCED_COLORS_THEMES = ['dark', 'light']
 const FORCED_COLORS_WIDTH = 1440
 
 /**
+ * The search-dialog pass: the local-search dialog, open, with results in the detailed list, read for
+ * the contrast of every piece of text in it after compositing. Nothing else here can reach it. The
+ * dialog exists only after a click and a query, so no per-page navigation renders it; and axe, which
+ * the per-page pass runs, does not report the faded excerpts at all — measured with the dialog open
+ * on 18.11.2026, axe returned no contrast result for text VitePress had faded to 2.46:1. The
+ * measurement below composes each text colour through every ancestor's opacity and background, which
+ * is what the reader sees.
+ *
+ * Same page as the other fixed passes. Both themes, at 1440px, where the dialog is a centred panel
+ * rather than a full-screen sheet; the query is one the Russian index answers with many results, so
+ * there are unselected results to read, which is where the fade lives.
+ */
+const SEARCH_DIALOG_URL = '/ru/quick-start/'
+const SEARCH_DIALOG_QUERY = 'кошелёк'
+const SEARCH_DIALOG_THEMES = ['dark', 'light']
+const SEARCH_DIALOG_WIDTH = 1440
+/** Fewer than this and the pass has not reached the state it exists for. */
+const SEARCH_DIALOG_MIN_RESULTS = 3
+/** How long the results and their transitions get to settle before the pass says it did not. */
+const SEARCH_DIALOG_SETTLE_MS = 10_000
+/** VitePress's own localStorage key for the "detailed list" toggle in VPLocalSearchBox. */
+const SEARCH_DETAILED_LIST_KEY = 'vitepress:local-search-detailed-list'
+
+/** WCAG 1.4.3: 4.5:1 for text, 3:1 for large text (24px, or 18.66px at weight 700 and up). */
+export const textContrastFloor = (fontSizePx, fontWeight) =>
+  fontSizePx >= 24 || (fontSizePx >= 18.66 && fontWeight >= 700) ? 3 : 4.5
+/** WCAG 1.4.11: a control boundary. */
+export const BOUNDARY_CONTRAST_FLOOR = 3
+
+/**
+ * A computed colour as `{ r, g, b, a }`, or null. Chromium serialises computed sRGB colours as
+ * `rgb()`/`rgba()` with commas, and as `color(srgb …)` when a colour function produced them; both
+ * are read. Anything else is null, and the caller reports it rather than guessing.
+ */
+export const parseComputedColour = (text) => {
+  const value = (text ?? '').trim()
+  if (value === 'transparent') return { r: 0, g: 0, b: 0, a: 0 }
+  let m = value.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.]+)(%?))?\s*\)$/u)
+  if (m) {
+    const a = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1)
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a }
+  }
+  m = value.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)(%?))?\s*\)$/u)
+  if (m) {
+    const a = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1)
+    return { r: Number(m[1]) * 255, g: Number(m[2]) * 255, b: Number(m[3]) * 255, a }
+  }
+  return null
+}
+
+const over = (source, below) => ({
+  r: source.r * source.a + below.r * (1 - source.a),
+  g: source.g * source.a + below.g * (1 - source.a),
+  b: source.b * source.a + below.b * (1 - source.a),
+})
+const mix = (top, below, opacity) => ({
+  r: top.r * opacity + below.r * (1 - opacity),
+  g: top.g * opacity + below.g * (1 - opacity),
+  b: top.b * opacity + below.b * (1 - opacity),
+})
+
+/**
+ * What one pixel of text, and one pixel of the ground right beside it, look like on screen.
+ *
+ * `layers` runs from the root element down to the element that holds the text, each with its own
+ * background and opacity; the canvas under the root is white. An element with `opacity` below 1 is
+ * a group: everything inside it — its background, its descendants' backgrounds, the glyph — is
+ * painted first and the result blended over what is below at that opacity. Source-over is linear,
+ * so blending "the group painted over the ground" with the ground itself is exactly that.
+ * Background images, gradients and shadows are not modelled — see collectSearchDialogSamples for
+ * the one gradient the dialog has. Channels stay fractional through the stack and are rounded to
+ * the 8-bit pixel once, at the end.
+ */
+export const compositePixel = (layers, foreground) => {
+  const paint = (index, below, withText) => {
+    if (index === layers.length) return withText ? over(foreground, below) : below
+    const { background, opacity } = layers[index]
+    const painted = paint(index + 1, over(background, below), withText)
+    return opacity >= 1 ? painted : mix(painted, below, Math.max(0, opacity))
+  }
+  const canvas = { r: 255, g: 255, b: 255 }
+  // The screen shows an 8-bit pixel, so the result is rounded once, at the end.
+  const pixel = ({ r, g, b }) => ({ r: Math.round(r), g: Math.round(g), b: Math.round(b) })
+  return { text: pixel(paint(0, canvas, true)), ground: pixel(paint(0, canvas, false)) }
+}
+
+const channel = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+const luminanceOf = ({ r, g, b }) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+export const contrastRatio = (a, b) => {
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+export const BORDER_SIDES = ['top', 'right', 'bottom', 'left']
+/**
+ * The four sides of one computed style, each read from its own longhands. Self-contained, because
+ * it is handed to the page by source: `collectSearchDialogSamples` runs there and calls it.
+ */
+export const readBorderSides = (style) =>
+  ['top', 'right', 'bottom', 'left'].map((side) => {
+    const cap = side[0].toUpperCase() + side.slice(1)
+    return {
+      side,
+      style: style[`border${cap}Style`],
+      width: style[`border${cap}Width`],
+      colour: style[`border${cap}Color`],
+    }
+  })
+/** A computed border side that paints: a style other than none/hidden, and a width above zero. */
+export const isDrawnBorder = (style, width) =>
+  style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
+
+/**
+ * Whether the pass reached the state it exists for, judged from what was MEASURED rather than from
+ * what the DOM holds: results hidden by a stylesheet are still in the DOM, and counting nodes let a
+ * dialog with every result `display: none` pass on five samples. `seen` is what
+ * `collectSearchDialogSamples` returns.
+ */
+export const searchDialogCoverageProblems = (seen) => {
+  const problems = []
+  if (seen.missing) return [`${seen.missing} is not in the page, so the dialog did not open`]
+  if (!(seen.measured?.fadedExcerptTexts > 0)) {
+    problems.push('no text of an unselected excerpt was measured, so the faded state was NOT measured')
+  }
+  if (!seen.measured?.selectedRendered) problems.push('no selected result is rendered, so its border was NOT measured')
+  else if (!(seen.measured.selectedTexts > 0)) problems.push('no text of the selected result was measured')
+  if (!seen.measured?.searchInputRendered) problems.push('the search input is not rendered')
+  if (!seen.measured?.searchInputFocused) problems.push('the search input itself does not hold focus')
+  if (!seen.measured?.focusedFieldRendered) {
+    problems.push('the search field is not rendered with focus, so its focused border was NOT measured')
+  }
+  return problems
+}
+
+/**
+ * The verdict on what the dialog measured, as a pure function over raw computed strings.
+ *
+ * A text sample is `{ kind: 'text', text, where, colour, fontSize, fontWeight, layers }`: the glyph
+ * pixel is the text colour painted at the bottom of `layers`, the ground is the same stack without
+ * it. A boundary sample is `{ kind: 'boundary', what, sides, layers, against: [{ what, layers }] }`,
+ * with `sides` the four computed `{ side, style, width, colour }`. A side is drawn only when its
+ * style is neither `none` nor `hidden` and its width is above zero, and every side must be drawn: a
+ * border that is not there marks nothing, whatever colour it computes to. Each drawn side's pixel is
+ * its colour painted through its own element's stack — so an ancestor's opacity fades it exactly as
+ * it fades the glyphs — and each `against` is a neighbouring pixel with nothing painted on it.
+ * Anything that cannot be read is a problem, never a skipped sample.
+ *
+ * Returns the problems and the lowest ratio seen, so the success line can say how close it came.
+ */
+export const judgeSearchDialog = (samples) => {
+  const problems = []
+  let lowest = null
+  const note = (ratio, label) => { if (lowest === null || ratio < lowest.ratio) lowest = { ratio, label } }
+  /** Parsed layers, or the raw value that could not be read. */
+  const readLayers = (layers) => {
+    const parsed = layers.map((layer) => ({ background: parseComputedColour(layer.background), opacity: Number(layer.opacity) }))
+    const at = parsed.findIndex((layer) => layer.background === null || !Number.isFinite(layer.opacity))
+    return at === -1 ? { parsed } : { unread: `${layers[at].background} at opacity ${layers[at].opacity}` }
+  }
+
+  for (const sample of samples) {
+    const own = readLayers(sample.layers)
+
+    if (sample.kind === 'text') {
+      const label = `"${sample.text}"`
+      const colour = parseComputedColour(sample.colour)
+      if (colour === null) { problems.push(`${label}: colour ${JSON.stringify(sample.colour)} could not be read, so it was NOT measured`); continue }
+      if (own.unread) { problems.push(`${label}: a layer (${own.unread}) could not be read, so it was NOT measured`); continue }
+      const painted = compositePixel(own.parsed, colour)
+      const ratio = contrastRatio(painted.text, painted.ground)
+      const floor = textContrastFloor(sample.fontSize, sample.fontWeight)
+      note(ratio, label)
+      if (ratio < floor) {
+        problems.push(`${label}: ${ratio.toFixed(2)}:1 after compositing (need ${floor}:1) — ${sample.colour} in ${sample.where}`)
+      }
+      continue
+    }
+
+    if (own.unread) { problems.push(`${sample.what}: a layer (${own.unread}) could not be read, so it was NOT measured`); continue }
+    if (!Array.isArray(sample.sides) || sample.sides.length !== BORDER_SIDES.length) {
+      problems.push(`${sample.what}: its four sides were not read, so it was NOT measured`)
+      continue
+    }
+    for (const { side, style, width, colour: raw } of sample.sides) {
+      const label = `${sample.what} (${side})`
+      if (!isDrawnBorder(style, width)) {
+        problems.push(`${label} is not drawn — style ${style}, width ${width} — so nothing marks it`)
+        continue
+      }
+      const colour = parseComputedColour(raw)
+      if (colour === null) { problems.push(`${label}: colour ${JSON.stringify(raw)} could not be read, so it was NOT measured`); continue }
+      const painted = compositePixel(own.parsed, colour)
+      for (const neighbour of sample.against) {
+        const beside = readLayers(neighbour.layers)
+        if (beside.unread) { problems.push(`${label} against ${neighbour.what}: a layer (${beside.unread}) could not be read, so it was NOT measured`); continue }
+        const ratio = contrastRatio(painted.text, compositePixel(beside.parsed, colour).ground)
+        note(ratio, `${label} against ${neighbour.what}`)
+        if (ratio < BOUNDARY_CONTRAST_FLOOR) {
+          problems.push(`${label} against ${neighbour.what}: ${ratio.toFixed(2)}:1 (need ${BOUNDARY_CONTRAST_FLOOR}:1) — ${raw}`)
+        }
+      }
+    }
+  }
+  if (samples.length === 0) problems.push('no samples were collected, so nothing in the dialog was measured')
+  return { problems, lowest }
+}
+
+/**
+ * Runs inside the page, so it is self-contained: what the reader of the open search dialog sees,
+ * as raw computed strings for `judgeSearchDialog`.
+ *
+ * Every rendered, non-blank text node in the dialog, with the background and opacity of every
+ * element from the root down to the one holding it — the stack `compositePixel` paints. Samples that
+ * would paint identically are folded into one, keeping the first text as the label and a count. The
+ * query in the input is text too, and is not a text node, so it is read from the input. Two
+ * boundaries, each side of each read as computed and measured against the pixel inside it and the
+ * pixel outside it: the selected result's border, which is the only thing that marks it, and the
+ * search field's border while it holds focus. `measured` counts what was actually measured, for
+ * `searchDialogCoverageProblems`.
+ *
+ * Not modelled, and named so: the gradient VitePress lays over the bottom of a long excerpt to say
+ * "truncated" fades the last line on purpose, and a background image is not a colour.
+ *
+ * KNOWN LIMITATION: "rendered" means the element's own box — a non-zero size and
+ * `checkVisibility()`. Clipping by an ancestor is not checked: a `.results` list collapsed to 0px
+ * height with `overflow: hidden` hides every result, and this pass still counts the excerpts inside
+ * it as measured. It checks element boxes, not what an ancestor's overflow leaves on screen.
+ *
+ * `readSides` is `readBorderSides`, passed in by source because this function runs in the page and
+ * cannot reach the module; the self-test runs the same function on a fixture style.
+ */
+export const collectSearchDialogSamples = (rootSelector, readSides) => {
+  const root = document.querySelector(rootSelector)
+  if (!root) return { samples: [], missing: rootSelector }
+  const layersOf = (element) => {
+    const chain = []
+    for (let el = element; el; el = el.parentElement) chain.unshift(el)
+    return chain.map((el) => {
+      const style = getComputedStyle(el)
+      return { background: style.backgroundColor, opacity: style.opacity }
+    })
+  }
+  const name = (el) =>
+    el.tagName.toLowerCase() + [...el.classList].slice(0, 2).map((c) => `.${c}`).join('')
+  const whereIs = (el) => {
+    const parts = []
+    for (let e = el; e && e !== root; e = e.parentElement) parts.unshift(name(e))
+    return parts.slice(-3).join(' > ')
+  }
+  const rendered = (el) => {
+    const box = el.getBoundingClientRect()
+    return box.width > 0 && box.height > 0 && el.checkVisibility({ visibilityProperty: true })
+  }
+
+  const measured = {
+    fadedExcerptTexts: 0,
+    selectedTexts: 0,
+    selectedRendered: false,
+    searchInputRendered: false,
+    searchInputFocused: false,
+    focusedFieldRendered: false,
+  }
+  const folded = new Map()
+  const addText = (el, text) => {
+    if (el.closest('.result:not(.selected) .excerpt')) measured.fadedExcerptTexts += 1
+    if (el.closest('.result.selected')) measured.selectedTexts += 1
+    const style = getComputedStyle(el)
+    const sample = {
+      kind: 'text',
+      text: text.slice(0, 40),
+      where: whereIs(el),
+      colour: style.color,
+      fontSize: parseFloat(style.fontSize),
+      fontWeight: Number(style.fontWeight),
+      layers: layersOf(el),
+    }
+    const key = JSON.stringify([sample.colour, sample.fontSize, sample.fontWeight, sample.layers])
+    const seen = folded.get(key)
+    if (seen) seen.count += 1
+    else folded.set(key, { ...sample, count: 1 })
+  }
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.replace(/\s+/gu, ' ').trim()
+    if (text && node.parentElement && rendered(node.parentElement)) addText(node.parentElement, text)
+  }
+  const input = root.querySelector('.search-bar input')
+  measured.searchInputRendered = Boolean(input) && rendered(input)
+  // The input itself, not the form: `:focus-within` on the form also holds while a button beside
+  // the input — the layout toggle, the clear button — has focus.
+  measured.searchInputFocused = Boolean(input) && document.activeElement === input
+  if (input && input.value.trim() && measured.searchInputRendered) addText(input, input.value.trim())
+
+  const sidesOf = (el) => readSides(getComputedStyle(el))
+  const boundaries = []
+  const selected = root.querySelector('.result.selected')
+  if (selected && rendered(selected)) {
+    measured.selectedRendered = true
+    boundaries.push({
+      kind: 'boundary',
+      what: 'the selected result\'s border',
+      sides: sidesOf(selected),
+      layers: layersOf(selected),
+      against: [
+        { what: 'the result inside it', layers: layersOf(selected) },
+        { what: 'the list outside it', layers: layersOf(selected.parentElement) },
+      ],
+    })
+  }
+  const field = root.querySelector('.search-bar')
+  if (field && measured.searchInputFocused && measured.searchInputRendered && rendered(field)) {
+    measured.focusedFieldRendered = true
+    boundaries.push({
+      kind: 'boundary',
+      what: 'the focused search field\'s border',
+      sides: sidesOf(field),
+      layers: layersOf(field),
+      against: [
+        { what: 'the field inside it', layers: layersOf(field) },
+        { what: 'the dialog outside it', layers: layersOf(field.parentElement) },
+      ],
+    })
+  }
+  return { samples: [...folded.values(), ...boundaries], measured }
+}
+
+/**
  * How many navigations run at once. The run is dominated by fixed waits and `networkidle`, not by
  * CPU. Measured on 25.09.2026 over the 198-navigation gate on a 32-thread machine: 67 s at four
  * workers, 48 s at six, 38–39 s at eight, 31 s at twelve; at eight the whole run used about 52 CPU
@@ -186,8 +514,8 @@ export const READABLE_LABEL_COLOUR_FLOOR = 15
  * What the forced-colours pass samples, and why each one is here.
  *
  * The mode remaps this theme's palette onto system colours, and that is silently lossy in one
- * direction: a control filled with `--color-accent` and inked with `--color-on-accent` resolves to
- * `background: CanvasText; color: Canvas` in the dark theme — and `Canvas` is also the colour
+ * direction: a control filled with `--color-accent` and inked with `--color-text-on-accent` resolves
+ * to `background: CanvasText; color: Canvas` in the dark theme — and `Canvas` is also the colour
  * Chromium paints the backplate behind every glyph, so the label is painted onto a plate of its own
  * colour and disappears. `getComputedStyle` reports two different, individually fine-looking
  * values for that (21:1 on paper), which is why nothing short of decoded pixels can see it.
@@ -354,16 +682,17 @@ const navigationsAtDepth = (depth) => THEMES.reduce((sum, theme) => sum + depth.
  * differs from this. Counted rather than inferred, because an old success line reported 80 while
  * the script did 81 — the reduced-motion pass was never added to the tally.
  */
-export const plannedNavigations = ({ pages, withReducedMotion, withForcedColors }) =>
+export const plannedNavigations = ({ pages, withReducedMotion, withForcedColors, withSearchDialog }) =>
   pages.reduce((sum, page) => sum + navigationsAtDepth(page.depth), 0) +
   (withReducedMotion ? 1 : 0) +
-  (withForcedColors ? FORCED_COLORS_THEMES.length : 0)
+  (withForcedColors ? FORCED_COLORS_THEMES.length : 0) +
+  (withSearchDialog ? SEARCH_DIALOG_THEMES.length : 0)
 
 /**
  * The run, as an ordered list of navigations. The order is page, then theme, then width, then the
  * fixed passes — and it is the order findings print in, whatever order the pool finishes them.
  */
-export const planTasks = ({ pages, withReducedMotion, withForcedColors }) => {
+export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSearchDialog }) => {
   const tasks = []
   for (const { url, label, depth } of pages) {
     for (const theme of THEMES) {
@@ -376,6 +705,11 @@ export const planTasks = ({ pages, withReducedMotion, withForcedColors }) => {
   if (withForcedColors) {
     for (const theme of FORCED_COLORS_THEMES) {
       tasks.push({ kind: 'forced-colors', url: FORCED_COLORS_URL, theme, width: FORCED_COLORS_WIDTH })
+    }
+  }
+  if (withSearchDialog) {
+    for (const theme of SEARCH_DIALOG_THEMES) {
+      tasks.push({ kind: 'search-dialog', url: SEARCH_DIALOG_URL, theme, width: SEARCH_DIALOG_WIDTH })
     }
   }
   return tasks
@@ -446,6 +780,7 @@ export const parseSelection = (argv, gatePages, allPageUrls = ALL_PAGE_URLS) => 
     ),
     withReducedMotion: true,
     withForcedColors: true,
+    withSearchDialog: true,
     escalations,
   }
   if (!sawSelector || argv.includes(ALL_FLAG)) return full
@@ -457,6 +792,7 @@ export const parseSelection = (argv, gatePages, allPageUrls = ALL_PAGE_URLS) => 
     pages: wanted.map((url) => ({ url, label: labelled.get(url) ?? 'targeted page', depth: FULL_DEPTH })),
     withReducedMotion: false,
     withForcedColors: false,
+    withSearchDialog: false,
     escalations,
   }
 }
@@ -497,6 +833,11 @@ export const notCoveredLines = (selection, { gatePages, allPageUrls }) => {
       'NOT covered by a targeted run: the forced-colors pass — also a fixed extra pass on ' +
         `${FORCED_COLORS_URL}, and the only check here that reads decoded pixels rather than ` +
         'computed style. A theme change is not a page change, so it escalates to the gate anyway.',
+    )
+    lines.push(
+      'NOT covered by a targeted run: the search-dialog pass — a fixed extra pass on ' +
+        `${SEARCH_DIALOG_URL} that opens local search and measures every text in it composited ` +
+        'through opacity, which neither axe nor check:contrast can see.',
     )
   }
   if (selection.mode === 'escalated') {
@@ -614,6 +955,9 @@ const where = (task) => {
   if (task.kind === 'reduced-motion') return 'prefers-reduced-motion: reduce'
   if (task.kind === 'forced-colors') {
     return `forced-colors: active, ${task.theme} theme, ${task.width}px ${task.url}`
+  }
+  if (task.kind === 'search-dialog') {
+    return `search dialog open, ${task.theme} theme, ${task.width}px ${task.url}`
   }
   return `${task.theme} ${task.width}px ${task.url}  (${task.label})`
 }
@@ -845,10 +1189,68 @@ const runForcedColorsTask = async (task, { browser, base }) => {
   }
 }
 
+/**
+ * The local-search dialog, opened, queried and read — see SEARCH_DIALOG_URL for why this is the only
+ * place it can be measured. Every precondition the measurement depends on is asserted, because a
+ * pass that never reached the faded excerpts would report them fine and prove nothing.
+ */
+const runSearchDialogTask = async (task, { browser, base }) => {
+  const { theme, width, url } = task
+  const findings = []
+  const fail = (message) => findings.push(message)
+
+  const context = await browser.newContext({ colorScheme: theme })
+  try {
+    await context.addInitScript(themeInitScript(theme))
+    // The detailed list is where the excerpts are; VitePress remembers the toggle here.
+    await context.addInitScript(`try { localStorage.setItem('${SEARCH_DETAILED_LIST_KEY}', 'true') } catch {}`)
+    const page = await context.newPage()
+    const pageErrors = []
+    page.on('pageerror', (e) => pageErrors.push(`page error: ${String(e).slice(0, 160)}`))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
+
+    await page.locator('.DocSearch-Button').first().click()
+    await page.locator('.VPLocalSearchBox input').fill(SEARCH_DIALOG_QUERY)
+    await page.waitForFunction(
+      (min) => document.querySelectorAll('.VPLocalSearchBox .result').length >= min &&
+        document.querySelector('.VPLocalSearchBox .result.selected .excerpt') !== null,
+      SEARCH_DIALOG_MIN_RESULTS,
+      { timeout: SEARCH_DIALOG_SETTLE_MS },
+    ).catch(() => fail(
+      `fewer than ${SEARCH_DIALOG_MIN_RESULTS} results with a selected excerpt for "${SEARCH_DIALOG_QUERY}" ` +
+        `within ${SEARCH_DIALOG_SETTLE_MS}ms, so the faded state was NOT reached`,
+    ))
+    // Colours cross-fade; a colour read mid-transition is neither the old one nor the new one.
+    await page.waitForFunction(
+      () => document.getAnimations().every((animation) => animation.playState !== 'running'),
+      undefined,
+      { timeout: SEARCH_DIALOG_SETTLE_MS },
+    ).catch(() => fail(`animations were still running after ${SEARCH_DIALOG_SETTLE_MS}ms, so nothing was measured at rest`))
+
+    // One expression, so the collector gets the side reader as a function rather than as a string.
+    const seen = await page.evaluate(
+      `(${collectSearchDialogSamples})(${JSON.stringify('.VPLocalSearchBox')}, ${readBorderSides})`,
+    )
+    const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+    if (dark !== (theme === 'dark')) fail(`theme not applied before measuring (html.dark=${dark})`)
+    for (const problem of searchDialogCoverageProblems(seen)) fail(problem)
+
+    const verdict = judgeSearchDialog(seen.samples)
+    for (const problem of verdict.problems) fail(problem)
+    for (const problem of pageErrors) fail(problem)
+    const texts = seen.samples.reduce((sum, sample) => sum + (sample.count ?? 0), 0)
+    return { findings, navigations: 1, dialog: { texts, excerptTexts: seen.measured?.fadedExcerptTexts ?? 0, lowest: verdict.lowest } }
+  } finally {
+    await context.close().catch(() => {})
+  }
+}
+
 const TASK_RUNNERS = {
   layout: runLayoutTask,
   'reduced-motion': runReducedMotionTask,
   'forced-colors': runForcedColorsTask,
+  'search-dialog': runSearchDialogTask,
 }
 
 /**
@@ -1159,6 +1561,177 @@ async function selfTestPool() {
  * page. The browser half of the teardown guarantee is the probe every real run
  * starts with.
  */
+/**
+ * The compositing and the verdict, on numbers that can be checked by hand. The first case is the
+ * defect itself: VitePress's 50% excerpt fade over the light dialog, which no colour survives.
+ */
+function selfTestSearchDialogVerdict() {
+  const white = { background: 'rgb(255, 255, 255)', opacity: '1' }
+  const clear = { background: 'rgba(0, 0, 0, 0)', opacity: '1' }
+  const faded = { background: 'rgba(0, 0, 0, 0)', opacity: '0.5' }
+  const text = (colour, layers, extra = {}) =>
+    ({ kind: 'text', text: 'sample', where: 'test', colour, fontSize: 16, fontWeight: 400, layers, ...extra })
+
+  const half = compositePixel(
+    [{ background: { r: 255, g: 255, b: 255, a: 1 }, opacity: 1 }, { background: { r: 0, g: 0, b: 0, a: 0 }, opacity: 0.5 }],
+    { r: 0, g: 0, b: 0, a: 1 },
+  )
+  if (Math.round(half.text.r) !== 128 || half.ground.r !== 255) {
+    throw new Error(`Layout check self-test failed: black at 50% over white composed to ${JSON.stringify(half)}`)
+  }
+  const fadedBlack = judgeSearchDialog([text('rgb(0, 0, 0)', [white, faded])])
+  if (fadedBlack.problems.length !== 1 || !fadedBlack.problems[0].includes('3.95:1')) {
+    throw new Error(`Layout check self-test failed: black text under a 50% group was ${JSON.stringify(fadedBlack)}`)
+  }
+  if (judgeSearchDialog([text('rgb(0, 0, 0)', [white, clear])]).problems.length !== 0) {
+    throw new Error('Layout check self-test failed: black on white failed')
+  }
+  // The fade has to be read from any ancestor, not just the element holding the text.
+  const deep = judgeSearchDialog([text('rgb(0, 0, 0)', [white, faded, clear, clear])])
+  if (deep.problems.length !== 1) throw new Error('Layout check self-test failed: an ancestor\'s opacity was ignored')
+  // A translucent text colour is composed too: black at 0.5 alpha is the same grey.
+  if (!judgeSearchDialog([text('rgba(0, 0, 0, 0.5)', [white])]).problems[0]?.includes('3.95:1')) {
+    throw new Error('Layout check self-test failed: a translucent text colour was read as opaque')
+  }
+  // Large text has the 3:1 floor, and only large text.
+  const grey = 'rgb(130, 130, 130)' // 3.84:1 on white
+  if (judgeSearchDialog([text(grey, [white], { fontSize: 24 })]).problems.length !== 0) {
+    throw new Error('Layout check self-test failed: 24px text was held to the 4.5 floor')
+  }
+  if (judgeSearchDialog([text(grey, [white], { fontSize: 19, fontWeight: 700 })]).problems.length !== 0) {
+    throw new Error('Layout check self-test failed: 19px bold text was held to the 4.5 floor')
+  }
+  if (judgeSearchDialog([text(grey, [white], { fontSize: 19, fontWeight: 400 })]).problems.length !== 1) {
+    throw new Error('Layout check self-test failed: 19px regular text got the large-text floor')
+  }
+  // Distinct backgrounds: white copy on a black card over a white page. Read with its own layers it
+  // is 21:1; a compositor that dropped the layers' backgrounds would put it on the white canvas.
+  const black = { background: 'rgb(0, 0, 0)', opacity: '1' }
+  if (judgeSearchDialog([text('rgb(255, 255, 255)', [white, black])]).problems.length !== 0) {
+    throw new Error('Layout check self-test failed: white copy on a black card was measured on something else')
+  }
+  if (judgeSearchDialog([text('rgb(0, 0, 0)', [white, black])]).problems.length !== 1) {
+    throw new Error('Layout check self-test failed: black copy on a black card passed')
+  }
+
+  // A boundary: four sides read as computed, each measured against the pixel inside it and the pixel
+  // outside it. Here the inside is a black card and the outside the white page, so the two
+  // neighbours disagree and a check that read only one of them misses half of these.
+  const solid = (colour, over = {}) =>
+    BORDER_SIDES.map((side) => ({ side, style: 'solid', width: '2px', colour, ...over[side] }))
+  const border = (sides, { inside = [white, black], outside = [white], layers = inside } = {}) => ({
+    kind: 'boundary', what: 'border', sides, layers,
+    against: [{ what: 'inside', layers: inside }, { what: 'outside', layers: outside }],
+  })
+  const verdictOn = (sample) => judgeSearchDialog([sample]).problems
+  // #4d4d4d: 8.45:1 on white, 2.48:1 on black — lost against the card inside it only.
+  const lostInside = verdictOn(border(solid('rgb(77, 77, 77)')))
+  if (lostInside.length !== 4 || !lostInside.every((p) => p.includes('against inside: 2.48:1'))) {
+    throw new Error(`Layout check self-test failed: a border lost against its inside read ${JSON.stringify(lostInside)}`)
+  }
+  // #b3b3b3: 10.02:1 on black, 2.10:1 on white — lost against the page outside it only.
+  const lostOutside = verdictOn(border(solid('rgb(179, 179, 179)')))
+  if (lostOutside.length !== 4 || !lostOutside.every((p) => p.includes('against outside: 2.10:1'))) {
+    throw new Error(`Layout check self-test failed: a border lost against its outside read ${JSON.stringify(lostOutside)}`)
+  }
+  // The 3:1 floor, from both sides: #909090 is 3.19:1 on white and passes, #9a9a9a is 2.81:1 and
+  // fails. A floor of 2 accepts the second; a floor of 4.5 rejects the first.
+  const onWhite = { inside: [white], outside: [white] }
+  if (verdictOn(border(solid('rgb(144, 144, 144)'), onWhite)).length !== 0) {
+    throw new Error('Layout check self-test failed: a 3.19:1 border was held to more than 3:1')
+  }
+  if (verdictOn(border(solid('rgb(154, 154, 154)'), onWhite)).length !== 8) {
+    throw new Error('Layout check self-test failed: a 2.81:1 border was accepted as a control boundary')
+  }
+  if (verdictOn(border(solid('rgba(0, 0, 0, 0.2)'), onWhite)).length !== 8) {
+    throw new Error('Layout check self-test failed: a 20% border was accepted as a control boundary')
+  }
+  // A faded group fades the border too: #5a5a5a in a 30% group over white is no boundary at all.
+  const fadedGroup = { inside: [white, { background: 'rgba(0, 0, 0, 0)', opacity: '0.3' }], outside: [white] }
+  if (verdictOn(border(solid('rgb(90, 90, 90)'), fadedGroup)).length === 0) {
+    throw new Error('Layout check self-test failed: a border inside a 30% group was read at full strength')
+  }
+  // A border that is not drawn marks nothing, whatever colour it computes to.
+  const black4 = solid('rgb(0, 0, 0)')
+  if (verdictOn(border(black4, onWhite)).length !== 0) throw new Error('Layout check self-test failed: a black border on white failed')
+  for (const [what, over, fragment] of [
+    ['a side with style none', { bottom: { style: 'none' } }, 'border (bottom) is not drawn — style none'],
+    ['a side with style hidden', { left: { style: 'hidden' } }, 'border (left) is not drawn — style hidden'],
+    ['a side 0px wide', { right: { width: '0px' } }, 'border (right) is not drawn — style solid, width 0px'],
+  ]) {
+    const problems = verdictOn(border(solid('rgb(0, 0, 0)', over), onWhite))
+    if (problems.length !== 1 || !problems[0].includes(fragment)) {
+      throw new Error(`Layout check self-test failed: ${what} read ${JSON.stringify(problems)}`)
+    }
+  }
+  if (!verdictOn({ ...border(black4, onWhite), sides: black4.slice(0, 1) })[0]?.includes('four sides were not read')) {
+    throw new Error('Layout check self-test failed: a boundary with one side read was measured')
+  }
+
+  // The side reader the page runs, on a style whose bottom differs from its top in every longhand.
+  // A reader that took the top side for all four reports a solid black bottom here.
+  const fixtureStyle = {
+    borderTopStyle: 'solid', borderTopWidth: '2px', borderTopColor: 'rgb(0, 0, 0)',
+    borderRightStyle: 'solid', borderRightWidth: '2px', borderRightColor: 'rgb(0, 0, 0)',
+    borderBottomStyle: 'dashed', borderBottomWidth: '3px', borderBottomColor: 'rgb(255, 255, 255)',
+    borderLeftStyle: 'solid', borderLeftWidth: '2px', borderLeftColor: 'rgb(0, 0, 0)',
+  }
+  const sides = readBorderSides(fixtureStyle)
+  const bottom = sides.find((entry) => entry.side === 'bottom')
+  if (sides.map((entry) => entry.side).join() !== BORDER_SIDES.join() ||
+      bottom?.colour !== 'rgb(255, 255, 255)' || bottom.style !== 'dashed' || bottom.width !== '3px') {
+    throw new Error(`Layout check self-test failed: the side reader read ${JSON.stringify(sides)}`)
+  }
+  // And through the verdict: a white bottom on a white page is the one side lost, at 1:1.
+  const lostBottom = verdictOn(border(sides, onWhite))
+  if (lostBottom.length !== 2 || !lostBottom.every((p) => p.startsWith('border (bottom)') && p.includes('1.00:1'))) {
+    throw new Error(`Layout check self-test failed: a white bottom side on white read ${JSON.stringify(lostBottom)}`)
+  }
+
+  // Coverage is what was measured, not what the DOM holds.
+  const reached = {
+    fadedExcerptTexts: 3, selectedTexts: 2, selectedRendered: true,
+    searchInputRendered: true, searchInputFocused: true, focusedFieldRendered: true,
+  }
+  if (searchDialogCoverageProblems({ measured: reached }).length !== 0) {
+    throw new Error('Layout check self-test failed: a dialog that reached every state was refused')
+  }
+  for (const [what, gap, fragment] of [
+    ['no excerpt text measured', { fadedExcerptTexts: 0 }, 'no text of an unselected excerpt was measured'],
+    ['the selected result hidden', { selectedRendered: false }, 'no selected result is rendered'],
+    ['the selected result empty', { selectedTexts: 0 }, 'no text of the selected result was measured'],
+    ['the field without focus', { focusedFieldRendered: false }, 'the search field is not rendered with focus'],
+    ['the input hidden', { searchInputRendered: false }, 'the search input is not rendered'],
+    ['focus on a button beside the input', { searchInputFocused: false }, 'the search input itself does not hold focus'],
+  ]) {
+    const problems = searchDialogCoverageProblems({ measured: { ...reached, ...gap } })
+    if (problems.length !== 1 || !problems[0].includes(fragment)) {
+      throw new Error(`Layout check self-test failed: ${what} read ${JSON.stringify(problems)}`)
+    }
+  }
+  if (!searchDialogCoverageProblems({ missing: '.VPLocalSearchBox' })[0]?.includes('did not open')) {
+    throw new Error('Layout check self-test failed: a dialog that never opened was not reported')
+  }
+
+  // Unreadable is a failure, never a skipped sample.
+  for (const [what, sample] of [
+    ['an oklch() text colour', text('oklch(0.5 0.1 180)', [white])],
+    ['an unreadable background', text('rgb(0, 0, 0)', [{ background: 'lab(50 0 0)', opacity: '1' }])],
+    ['a missing opacity', text('rgb(0, 0, 0)', [{ background: 'rgb(255, 255, 255)', opacity: 'x' }])],
+  ]) {
+    const verdict = judgeSearchDialog([sample])
+    if (verdict.problems.length !== 1 || !verdict.problems[0].includes('NOT measured')) {
+      throw new Error(`Layout check self-test failed: ${what} was ${JSON.stringify(verdict.problems)}`)
+    }
+  }
+  if (!judgeSearchDialog([]).problems[0]?.includes('no samples')) {
+    throw new Error('Layout check self-test failed: an empty dialog passed')
+  }
+  if (parseComputedColour('color(srgb 1 0.5 0 / 50%)')?.a !== 0.5 || parseComputedColour('rgb(1, 2, 3)')?.b !== 3) {
+    throw new Error('Layout check self-test failed: a computed colour was misread')
+  }
+}
+
 async function runSelfTest() {
   // GitHub Pages' resolution order, which `vitepress preview` does not share.
   if (candidatePaths('/ru/faq/').join('|') !== 'ru/faq/index.html') {
@@ -1241,9 +1814,9 @@ async function runSelfTest() {
   }
 
   // The real tally: 10 layout types x (6 dark + 2 light), every other URL x (3 dark + 2 light),
-  // 1 reduced-motion pass and 2 forced-colours passes. The arithmetic and the enumeration are two
-  // derivations of one number, and the run refuses to start when they disagree.
-  const expectedGate = 10 * 8 + (ALL_PAGE_URLS.length - 10) * 5 + 3
+  // 1 reduced-motion pass, 2 forced-colours passes and 2 search-dialog passes. The arithmetic and the
+  // enumeration are two derivations of one number, and the run refuses to start when they disagree.
+  const expectedGate = 10 * 8 + (ALL_PAGE_URLS.length - 10) * 5 + 5
   const gatePlan = planTasks(gate)
   if (plannedNavigations(gate) !== expectedGate || gatePlan.length !== expectedGate) {
     throw new Error(
@@ -1264,13 +1837,23 @@ async function runSelfTest() {
   if (firstPage.map((task) => `${task.theme}${task.width}`).join() !== 'dark390,dark480,dark768,dark1024,dark1280,dark1440,light390,light1440') {
     throw new Error(`Layout check self-test failed: plan order is ${firstPage.map((t) => `${t.theme}${t.width}`)}`)
   }
-  if (gatePlan.slice(-3).map((task) => task.kind).join() !== 'reduced-motion,forced-colors,forced-colors') {
-    throw new Error('Layout check self-test failed: the fixed passes are not the last three navigations')
+  const fixedOrder = 'reduced-motion,forced-colors,forced-colors,search-dialog,search-dialog'
+  if (gatePlan.slice(-5).map((task) => task.kind).join() !== fixedOrder) {
+    throw new Error('Layout check self-test failed: the fixed passes are not the last five navigations')
+  }
+  if (gatePlan.slice(-2).map((task) => task.theme).join() !== 'dark,light') {
+    throw new Error('Layout check self-test failed: the search-dialog pass does not cover both themes')
+  }
+  if (!gate.withSearchDialog) {
+    throw new Error('Layout check self-test failed: the gate does not run the search-dialog pass')
   }
   // The fixed passes have to be countable independently, or a forced-colours pass that stopped
   // running would be absorbed by the page arithmetic.
-  if (plannedNavigations({ pages: [], withReducedMotion: true, withForcedColors: true }) !== 3) {
-    throw new Error('Layout check self-test failed: the fixed passes are not three navigations')
+  if (plannedNavigations({ pages: [], withReducedMotion: true, withForcedColors: true, withSearchDialog: true }) !== 5) {
+    throw new Error('Layout check self-test failed: the fixed passes are not five navigations')
+  }
+  for (const task of gatePlan) {
+    if (!TASK_RUNNERS[task.kind]) throw new Error(`Layout check self-test failed: no runner for a ${task.kind} task`)
   }
 
   const targeted = parseSelection([CHANGED_FLAG, 'docs/ru/glossary.md'], GATE_PAGES)
@@ -1282,6 +1865,9 @@ async function runSelfTest() {
   }
   if (targeted.withForcedColors) {
     throw new Error('Layout check self-test failed: a targeted run kept the forced-colors pass')
+  }
+  if (targeted.withSearchDialog) {
+    throw new Error('Layout check self-test failed: a targeted run kept the search-dialog pass')
   }
   // Narrowing pages never narrows checks: a page the gate only sweeps gets full depth when named.
   if (planTasks(targeted).length !== 8 || plannedNavigations(targeted) !== 8) {
@@ -1309,6 +1895,10 @@ async function runSelfTest() {
   // likely to break that pass must be the change that runs it.
   if (!escalated.withForcedColors) {
     throw new Error('Layout check self-test failed: a tokens.css change did not run the forced-colors pass')
+  }
+  // prose.css is where the dialog's fixes live, and it escalates the same way.
+  if (!parseSelection([CHANGED_FLAG, 'docs/.vitepress/theme/prose.css'], GATE_PAGES).withSearchDialog) {
+    throw new Error('Layout check self-test failed: a prose.css change did not run the search-dialog pass')
   }
   const mixed = parseSelection([CHANGED_FLAG, 'docs/ru/faq.md', 'docs/.vitepress/theme/base.css'], GATE_PAGES)
   if (mixed.mode !== 'escalated' || mixed.pages.length !== ALL_PAGE_URLS.length) {
@@ -1363,6 +1953,14 @@ async function runSelfTest() {
   if (!targetedLines.some((l) => l.includes('forced-colors pass') && l.includes('decoded pixels'))) {
     throw new Error('Layout check self-test failed: the skipped forced-colors pass is not named exactly')
   }
+  if (!targetedLines.some((l) => l.includes('search-dialog pass') && l.includes('composited'))) {
+    throw new Error('Layout check self-test failed: the skipped search-dialog pass is not named exactly')
+  }
+  if (gateLines.some((l) => l.includes('search-dialog pass'))) {
+    throw new Error('Layout check self-test failed: the gate claims to skip the search-dialog pass')
+  }
+
+  selfTestSearchDialogVerdict()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
   // CTA before and after the tokens.css fix — 3 while the label was lost, 241 once repaired — plus
@@ -1435,11 +2033,13 @@ const summaryLine = (selection, navigations, concurrency) => {
   const fixed = [
     selection.withReducedMotion ? 'one prefers-reduced-motion pass' : null,
     selection.withForcedColors ? `${FORCED_COLORS_THEMES.length} forced-colors passes` : null,
+    selection.withSearchDialog ? `${SEARCH_DIALOG_THEMES.length} search-dialog passes` : null,
   ].filter(Boolean)
+  const listed = fixed.length > 1 ? `${fixed.slice(0, -1).join(', ')} and ${fixed.at(-1)}` : fixed.join('')
   return (
     `Layout check passed: ${navigations} navigation(s) over ${selection.pages.length} page(s), ` +
     `${concurrency} at a time — ${depths.join(', ')}; axe at ${[...AXE_WIDTHS].join(' and ')} in every ` +
-    `theme rendered${fixed.length ? `, plus ${fixed.join(' and ')}` : ''}.`
+    `theme rendered${fixed.length ? `, plus ${listed}` : ''}.`
   )
 }
 
@@ -1522,11 +2122,23 @@ async function main() {
   if (selection.withForcedColors) {
     const measured = tasks
       .map((task, index) => ({ task, samples: results[index]?.samples }))
-      .filter(({ samples }) => samples)
+      .filter(({ task, samples }) => task.kind === 'forced-colors' && samples)
       .map(({ task, samples }) => `${task.theme}: ${samples.map((s) => `${s.what} ${s.colours}`).join(', ')}`)
     console.log(
       `  forced-colors: ${FORCED_COLORS_TARGETS.length} label(s) measured as pixels in ` +
         `${FORCED_COLORS_THEMES.join(' and ')}, none lost to the backplate (distinct colours — ${measured.join('; ')}).`,
+    )
+  }
+  if (selection.withSearchDialog) {
+    const measured = tasks
+      .map((task, index) => ({ task, dialog: results[index]?.dialog }))
+      .filter(({ task, dialog }) => task.kind === 'search-dialog' && dialog)
+      .map(({ task, dialog }) =>
+        `${task.theme}: ${dialog.texts} text node(s), ${dialog.excerptTexts} in unselected excerpts, ` +
+          `lowest ${dialog.lowest.ratio.toFixed(2)}:1 (${dialog.lowest.label})`)
+    console.log(
+      `  search dialog: open on "${SEARCH_DIALOG_QUERY}" in ${SEARCH_DIALOG_THEMES.join(' and ')}, every text and ` +
+        `both boundaries measured composited — ${measured.join('; ')}.`,
     )
   }
   for (const line of notCoveredLines(selection, { gatePages: GATE_PAGES, allPageUrls: ALL_PAGE_URLS })) {

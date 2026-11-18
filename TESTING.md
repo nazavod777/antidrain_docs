@@ -51,7 +51,7 @@ Reads the source and renders nothing. Tenths of a second, no build, no browser �
 
 | Script | What it covers | Cost |
 | --- | --- | --- |
-| `check:contrast` | every text/surface pair in both themes against WCAG, read out of tokens.css and light.css | ~0.1 s |
+| `check:contrast` | every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css | ~0.1 s |
 | `check:slugs` | every heading anchor the deployed site already serves, against the two fixtures | ~0.15 s |
 | `check:parity` | the RU and EN trees structurally 1:1 — headings, tables, images, callouts by type and what they wrap | ~0.1 s |
 | `check:anchors` | every in-content #fragment resolves to a heading that exists | ~0.15 s |
@@ -65,7 +65,7 @@ Needs a built dist/, and for the layout check a real Chromium. Tens of seconds, 
 | Script | What it covers | Cost |
 | --- | --- | --- |
 | `check:urls` | every live URL, including the legacy .html redirect stubs, is backed by a file in dist/ | ~0.15 s, once dist exists |
-| `check:layout` | a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, and a probe proving a mid-run failure still exits | ~39 s, once dist exists — most of the build |
+| `check:layout` | a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, and a probe proving a mid-run failure still exits | ~39 s, once dist exists — most of the build |
 | `build` | lint, the VitePress build with its dead-link check, the redirect stubs, check:urls and check:layout — the gate | ~42 s |
 
 #### Local only

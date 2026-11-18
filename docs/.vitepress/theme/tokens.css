@@ -11,44 +11,77 @@
  * above stays diffable against the site.
  */
 
-:root {
-  --color-bg-primary: #0a0a0f;
-  --color-bg-secondary: #101018;
-  --color-bg-card: #14141e;
-  --color-bg-card-hover: #1a1a28;
+/* V1 «Refined dark» (owner's decision, 18.11.2026). One graphite ramp at hue ~255 with low chroma, one
+   teal accent, and the status hues the product renders. The values are the ramp's; the names are the
+   roles this sheet already had, so every component that speaks in tokens moved with it. What each
+   role was before, and the measured contrast of every pair, is in `docs/DESIGN_SYSTEM.md`.
 
-  --color-text-primary: #eeeef2;
-  --color-text-secondary: #b0b0c8;
-  --color-text-muted: #8f8faa;
+   Ramp, darkest to lightest: #0c0d10 · #121317 · #171920 · #1e2028 · #2a2d36 · #3a3e4a · #747a88 ·
+   #8e94a1 · #aab0bc · #cdd1d9 · #eceef2. Surfaces take the dark end, copy the light end, and the
+   control line sits at #747a88 because that is the first step that clears 3:1 on every surface. */
+:root {
+  --color-bg-primary: #0c0d10;
+  /* Wells inside a panel — inputs, list rows — sit at page level, darker than the panel around them,
+     the way V1 draws a field. That makes this equal to the page; the name stays because the role is
+     different and a later step may part them again. */
+  --color-bg-secondary: #0c0d10;
+  --color-bg-card: #121317;
+  --color-bg-card-hover: #1e2028;
+  /* Between a panel and a hovered control: a card lifted over its siblings, the selected method. */
+  --color-bg-raised: #171920;
+  /* A chosen option inside a group of neutral ones — a segment, a chip — where the accent is not
+     spent. Muted copy still clears 4.5:1 on it (4.52), and nothing lighter would. */
+  --color-bg-selected: #2a2d36;
+
+  --color-text-primary: #eceef2;
+  --color-text-secondary: #aab0bc;
+  --color-text-muted: #8e94a1;
   /* The muted hue as channels, for the alpha steps disabled controls need. Without it every such
      surface invented its own grey-blue and stopped following this token. */
-  --color-text-muted-rgb: 143, 143, 170;
+  --color-text-muted-rgb: 142, 148, 161;
+
+  /* A control that cannot be used yet. A filled plate with readable copy rather than a faded
+     control: the reason next to it is what the user reads, and a 6.32:1 label says the control
+     exists and is waiting, where a ghost says it is broken. */
+  --color-bg-disabled: #2a2d36;
+  --color-text-disabled: #aab0bc;
 
   /* The transaction log is a terminal: it deliberately sits darker than any app surface and prints
      in its own near-white. Named here so it is a decision with an owner rather than two literals
      inside a component. */
-  --color-terminal-bg: #08080c;
-  --color-terminal-text: #c8c8d8;
+  --color-terminal-bg: #08090b;
+  --color-terminal-text: #cdd1d9;
 
   /* Status families. The channel triplet is the token that matters: one hue per meaning.
      Alpha stays free-form via rgba(var(--…-rgb), α) because surfaces legitimately need many
      steps, and a wrong alpha is a shade — a wrong hue is a different status.
 
-     `-text` is a lightened step, not decoration: the base danger red only reaches 4.4:1 on
-     bg-card-hover, so body copy needs the lighter value to clear WCAG AA on dark surfaces.
-     `-text-hover` sits one lightness stop (+7 L*) above `-text`, the same interval that
-     separates --color-accent from --color-accent-hover.
+     `-text` is a lightened step where the base needs one: the danger red is tuned for fills and
+     borders and reaches only 4.15:1 on bg-card-hover, so body copy takes the lighter value. The
+     warning amber and the success green are already text-light in V1, so their `-text` is the base
+     itself — a step only exists once a surface needs it. `-text-hover` sits one lightness stop
+     (+7 L*) above `-text`, the same interval that separates --color-accent from
+     --color-accent-hover (72.9 → 80.0).
 
      These steps are literals, so nothing recomputes them: change a family's base hue and the
      matching `-text` and `-text-hover` must be re-derived by hand — take the base into CIE Lab,
      raise L* until it clears 4.5:1 on --color-bg-card-hover, keep a* and b* untouched so the
-     hue survives, then add +7 L* for the hover step. */
-  --color-accent-rgb: 0, 212, 170;
-  --color-accent: #00d4aa;
-  --color-accent-hover: #00eabb;
-  --color-accent-dim: rgba(var(--color-accent-rgb), 0.08);
-  --color-accent-border: rgba(var(--color-accent-rgb), 0.2);
+     hue survives, then add +7 L* for the hover step.
 
+     Teal is spent on four jobs and no more: the one filled primary action, the active step, the
+     focus ring and the protection-on indicator. `-text` is the accent as copy (it clears 9.5:1 on
+     every surface where the base clears 7.7), and `--color-text-on-accent` is the ink on a teal
+     fill — the deep teal of the same hue, 7.89:1 on the base and 9.74:1 on the hover. */
+  --color-accent-rgb: 34, 201, 168;
+  --color-accent: #22c9a8;
+  --color-accent-hover: #4fdcc0;
+  --color-accent-text: #4fdcc0;
+  --color-accent-dim: rgba(var(--color-accent-rgb), 0.12);
+  --color-accent-border: rgba(var(--color-accent-rgb), 0.2);
+  --color-text-on-accent: #06231d;
+
+  /* Kept from the previous palette by the owner's decision: V1 draws no failure, so there was no
+     value to map it onto. Re-measured on the V1 surfaces; every pair still clears its floor. */
   --color-danger-rgb: 229, 72, 77;
   --color-danger: #e5484d;
   --color-danger-dim: rgba(var(--color-danger-rgb), 0.08);
@@ -56,18 +89,18 @@
   --color-danger-text: #ff8a8a;
   --color-danger-text-hover: #ff9d9d;
 
-  --color-warning-rgb: 245, 158, 11;
-  --color-warning: #f59e0b;
-  --color-warning-dim: rgba(var(--color-warning-rgb), 0.08);
-  --color-warning-border: rgba(var(--color-warning-rgb), 0.28);
-  --color-warning-text: #ffbf33;
-  --color-warning-text-hover: #ffd348;
+  --color-warning-rgb: 243, 191, 90;
+  --color-warning: #f3bf5a;
+  --color-warning-dim: rgba(var(--color-warning-rgb), 0.09);
+  --color-warning-border: rgba(var(--color-warning-rgb), 0.38);
+  --color-warning-text: #f3bf5a;
+  --color-warning-text-hover: #ffd26c;
 
-  --color-success-rgb: 52, 211, 153;
-  --color-success: #34d399;
+  --color-success-rgb: 143, 215, 154;
+  --color-success: #8fd79a;
   --color-success-dim: rgba(var(--color-success-rgb), 0.08);
   --color-success-border: rgba(var(--color-success-rgb), 0.28);
-  --color-success-text: #6ee7b7;
+  --color-success-text: #8fd79a;
 
   /* What a copy control wears while "Copied" is on screen, on every surface that copies — one owner,
      so the confirmation reads the same in the header, a card or a toolbar (owner's call, 02.10.2026).
@@ -78,8 +111,21 @@
   --color-copied-bg: rgba(var(--color-success-rgb), 0.12);
   --color-copied-border: rgba(var(--color-success-rgb), 0.34);
 
-  --color-border: #222234;
-  --color-border-hover: #2e2e44;
+  /* Three lines with three jobs. `--color-border` is the hairline that divides — panel edges, rows —
+     and is meant to be quiet (1.14:1 on a panel); `-hover` is the stronger divider and the line a
+     hovered edge takes. Neither may be the only thing that shows where a control is: that is
+     `--color-border-control`, the first ramp step that clears the 3:1 WCAG 1.4.11 asks of a control
+     boundary on every surface: 4.52:1 on the page, 3.78:1 on bg-card-hover, 3.20:1 on bg-selected
+     and bg-disabled. V1 drew it at #6c7280, which falls to 2.85:1 on those last two; this is the
+     same hue three L* lighter. */
+  --color-border: #1e2028;
+  --color-border-hover: #2a2d36;
+  --color-border-control: #747a88;
+
+  /* The colour of the focus affordance, apart from its shape below, so a component that draws the
+     ring as a border or a box-shadow takes the same hue. The light teal rather than the base: it
+     clears 8:1 on every surface including bg-selected, and it stays distinct from a teal fill. */
+  --color-focus-ring: #4fdcc0;
 
   /* Type steps for small text. Each is a clamp, so a phone gets a readable floor while the desktop
      size stays where the surfaces were designed: at a 16px root the old raw values landed between
@@ -91,37 +137,84 @@
      --font-size-sm  replaces 0.72–0.74rem      (mobile 11.5–11.8px → 12px)
 
      Nothing below --font-size-2xs exists on purpose: 11px is the floor this product accepts for text
-     a user has to read to make a decision about their own money. */
+     a user has to read to make a decision about their own money.
+
+     These three predate V1 and are still what the components read. V1's smallest step is 14px, and
+     `--font-size-sm` takes it in the component sweep, together with the raw sizes it sits among —
+     moved alone, a 14px "small" would outsize the 0.78rem body copy beside it. */
   --font-size-2xs: clamp(11px, 0.62rem, 13px);
   --font-size-xs: clamp(12px, 0.7rem, 14.5px);
   --font-size-sm: clamp(12px, 0.73rem, 15.5px);
 
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+  /* The V1 scale above the small steps: a 16px body and a 1.25 ratio upward (20 / 25 / 31 / 39 /
+     49 at a 16px root). In rem, so the 18px and 21px roots of the wider tiers grow them the same way
+     they grow everything else; no clamp, because below the display steps a fluid size differs from
+     its neighbour by less than a pixel. */
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5625rem;
+  --font-size-2xl: 1.9375rem;
+  --font-size-3xl: 2.4375rem;
+  --font-size-4xl: 3.0625rem;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
+  --line-height-body: 1.5;
+  --line-height-heading: 1.25;
+  --line-height-display: 1.1;
 
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-card-hover: 0 4px 20px rgba(0, 0, 0, 0.4);
+  /* Three weights and no more. 400 is the body and has to stay the most-used weight, or the
+     hierarchy flattens into uniform loudness. */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-strong: 600;
+
+  /* Onest for everything a person reads; JetBrains Mono for what a person compares character by
+     character — addresses, hashes, amounts — and nothing else. The faces are declared in
+     `fonts.css`, not here, because this file is copied into the documentation, which ships none of
+     the font files. `Onest Fallback` is the metric-adjusted local face that holds the line box while
+     Onest downloads. */
+  --font-family: 'Onest Variable', 'Onest Fallback', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+
+  /* Two radii carry meaning — 8px a control, 16px a panel — and 4px is the step for what nests
+     inside a control or sits inline in text. Same at every width: the old 2 / 4 / 6px steps were
+     too close to tell apart, and growing them at 1024 bought nothing a reader could see. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+
+  /* Depth on a dark surface comes from a lighter top edge more than from a shadow, which barely
+     reads against near-black. So each tier is a 1px inset highlight plus a tight contact shadow and
+     a wide offset fall — never one blur, which reads as a halo. */
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 16px 32px -14px rgba(0, 0, 0, 0.6);
   /* Modal tier. Two layers on purpose: a tight contact edge that draws the panel's own boundary,
      and a wide offset fall that puts it above the page. One blur cannot do both — it reads as a
      halo. Added because `PendingNavigationDialog.css` asked for a `--shadow-lg` that was never
      defined here, so the confirm dialog rendered flat against the scrim. */
   --shadow-modal:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 14px 36px -10px rgba(0, 0, 0, 0.6);
 
   /* The scrim behind a modal, so two dialogs cannot dim the same page by different amounts. */
   --color-overlay-scrim: rgba(0, 0, 0, 0.65);
 
+  /* One 4px lattice. The base tier is the phone; 1024 and 1440 below grow each step with the room,
+     and every value at every tier is a multiple of 4. `-2xs` is the step for gaps inside a control
+     and does not grow. */
+  --spacing-2xs: 4px;
   --spacing-xs: 8px;
   --spacing-sm: 16px;
   --spacing-md: 24px;
   --spacing-lg: 40px;
   --spacing-xl: 64px;
-  --spacing-2xl: 100px;
+  --spacing-2xl: 96px;
 
   --control-height-compact: 28px;
   --control-height-sm: 44px;
@@ -175,7 +268,7 @@
 
   /* One definition of the focus affordance; components reference it instead of
      re-deciding what a focused control looks like. */
-  --focus-ring: 2px solid var(--color-accent);
+  --focus-ring: 2px solid var(--color-focus-ring);
   --focus-ring-offset: 2px;
 
   --transition-fast: 150ms ease-out;
@@ -194,22 +287,25 @@
 
 /* `prefers-contrast: more` is the other half of the contrast story: the user asks for more contrast
    without giving up the site palette, so the muted steps collapse upward instead of disappearing.
-   Measured against --color-bg-primary (#0a0a0f): muted text 6.28:1 → 11.51:1, secondary 9.30:1 →
-   17.07:1, and the border that marks a panel edge 1.27:1 → 3.07:1, which is the 3:1 floor WCAG 1.4.11
-   asks of a non-text boundary. The border keeps its hue — same channel ratio, higher lightness — so
-   only the contrast changes, not the palette. Nothing moves on the accent: it already clears AA, and
-   shifting a status hue would change meaning rather than legibility. */
+   Measured against --color-bg-primary (#0c0d10): muted text 6.39:1 → 12.69:1, secondary 8.93:1 →
+   16.73:1, disabled copy 6.32:1 → 8.98:1 on its own plate, and the hairline that marks a panel edge
+   1.20:1 → 4.52:1 (3.78:1 on bg-card-hover), past the 3:1 floor WCAG 1.4.11 asks of a non-text
+   boundary. Every replacement is a step of the same graphite ramp, and the status `-text` steps rise
+   by L* alone, so only the contrast changes, not the palette. Nothing moves on the accent: it
+   already clears AA, and shifting a status hue would change meaning rather than legibility. */
 @media (prefers-contrast: more) {
   :root {
-    --color-text-secondary: #eeeef2;
-    --color-text-muted: #c4c4d8;
+    --color-text-secondary: #eceef2;
+    --color-text-muted: #cdd1d9;
+    --color-text-disabled: #cdd1d9;
 
-    --color-border: #5a5a8a;
-    --color-border-hover: #6e6ea9;
+    --color-border: #747a88;
+    --color-border-hover: #8e94a1;
+    --color-border-control: #8e94a1;
 
     --color-danger-text: #ffb3b3;
-    --color-warning-text: #ffd27a;
-    --color-success-text: #a5f3d0;
+    --color-warning-text: #ffe07a;
+    --color-success-text: #b0f9ba;
   }
 }
 
@@ -262,17 +358,26 @@
     --color-bg-card: Canvas;
     --color-bg-card-hover: Canvas;
 
+    --color-bg-raised: Canvas;
+    --color-bg-selected: Canvas;
+    --color-bg-disabled: Canvas;
+
     --color-text-primary: CanvasText;
     --color-text-secondary: CanvasText;
     --color-text-muted: GrayText;
+    --color-text-disabled: GrayText;
 
     --color-terminal-bg: Canvas;
     --color-terminal-text: CanvasText;
 
     --color-accent: CanvasText;
     --color-accent-hover: CanvasText;
+    --color-accent-text: CanvasText;
     --color-accent-dim: Canvas;
     --color-accent-border: CanvasText;
+    /* The same ink the legacy primary buttons take from --color-bg-primary, so moving a label onto
+       this token changes nothing here and the backplate check below still sees the pair. */
+    --color-text-on-accent: Canvas;
 
     --color-danger: CanvasText;
     --color-danger-dim: Canvas;
@@ -296,9 +401,12 @@
 
     --color-border: CanvasText;
     --color-border-hover: CanvasText;
+    --color-border-control: CanvasText;
 
+    --color-focus-ring: Highlight;
     --focus-ring: 2px solid Highlight;
     --shadow-card: none;
+    --shadow-card-hover: none;
     --shadow-modal: none;
     /* An alpha scrim is invisible in forced colours, and a modal that does not separate from the
        page behind it is the one case where that matters. The opaque canvas does the separating. */
@@ -488,21 +596,17 @@
 
 /* Laptop tier (1024–1439). The desktop values below were built for a 1550px container, and until
    now they switched on at 1024 — so a 1280×800 laptop got 21px type, 125px section gaps and a
-   container it cannot show. This tier keeps the desktop density (radii, control and icon sizes) and
-   scales back only what depends on how much room there actually is: spacing, container widths and
-   the scrollable list heights. */
+   container it cannot show. This tier keeps the desktop density (control and icon sizes) and scales
+   back only what depends on how much room there actually is: spacing, container widths and the
+   scrollable list heights. Radii no longer move here; they are the same at every width. */
 @media (min-width: 1024px) {
   :root {
-    --radius-sm: 3px;
-    --radius-md: 5px;
-    --radius-lg: 8px;
-
-    --spacing-xs: 9px;
-    --spacing-sm: 18px;
+    --spacing-xs: 8px;
+    --spacing-sm: 20px;
     --spacing-md: 28px;
     --spacing-lg: 44px;
     --spacing-xl: 72px;
-    --spacing-2xl: 110px;
+    --spacing-2xl: 112px;
 
     --control-height-compact: 35px;
     /* Stays below 44px, and that is safe rather than accepted: all three readers
@@ -552,16 +656,15 @@
 
 /* Wide tier (≥1440). Only what differs from the laptop tier: this is the first width where the
    1550px container fits, so containers, section spacing and list heights grow to the values the
-   layout was designed around. Radii, control and icon sizes are already at their desktop values
-   from 1024 up, so they are not repeated here. */
+   layout was designed around. Control and icon sizes are already at their desktop values from 1024
+   up, so they are not repeated here. */
 @media (min-width: 1440px) {
   :root {
-    --spacing-xs: 10px;
-    --spacing-sm: 20px;
-    --spacing-md: 30px;
-    --spacing-lg: 50px;
+    --spacing-xs: 12px;
+    --spacing-md: 32px;
+    --spacing-lg: 48px;
     --spacing-xl: 80px;
-    --spacing-2xl: 125px;
+    --spacing-2xl: 128px;
 
     --panel-loader-height: 300px;
     --panel-list-max-height: 400px;
@@ -590,12 +693,6 @@
  * DOCS-ONLY ADDITIONS — deviations from the site. See DESIGN_SYSTEM.md.
  * ------------------------------------------------------------------------- */
 :root {
-  /* Accent as a TEXT colour. In dark mode it is the accent itself; the light
-     theme overrides it, because #00d4aa on white measures 1.9:1 and cannot
-     carry body text. Components must use this token for text/links and
-     --color-accent for fills, borders and active states. */
-  --color-accent-text: var(--color-accent);
-
   /* Code/terminal surface — the site's terminal shade, a step below the page
      background, so a code block reads as a sunken panel rather than another
      card. Renamed rather than re-valued: docs is full of code blocks and none
@@ -604,9 +701,12 @@
      background to go to. */
   --color-code-surface: var(--color-terminal-bg);
 
-  /* Scrim behind the mobile sidebar and the search dialog. The site composes this
-     ad hoc per component; docs needs one value. */
-  --color-scrim: rgba(10, 10, 15, 0.72);
+  /* The accent as copy, hovered. The site has no interactive accent text yet,
+     so it has no step for this; docs has links on every page. Derived the way
+     the site derives every `-text-hover`: +7 L* above `--color-accent-text`
+     (#4fdcc0, L* 80.0) at its own a* b*. 13.85:1 on the page, 11.58 on
+     bg-card-hover. The light theme moves it the other way (DESIGN_SYSTEM.md). */
+  --color-accent-text-hover: #66f0d3;
 
   /* Padding for tinted "plaque" blocks — callouts and the landing's urgent
      bar. Deliberately tighter vertically than horizontally: a uniform
@@ -620,15 +720,15 @@
 
 /* The site's forced-colours fix above (the `background: Canvas; color: CanvasText` block near
    `.wa__btn--primary`) covers the same collision this does, and structurally cannot reach this
-   control: its selector list is site component classes, and both halves of the pair here are
-   docs-only tokens the site has never declared. So this is the second half of that fix, written
-   for the one control in this theme that reproduces the pattern.
+   control: its selector list is site component classes, none of which exist in this theme. The
+   tokens are shared — both halves of the pair here are the site's own — but the repair is scoped by
+   selector, not by token. So this is the second half of that fix, written for the one control in
+   this theme that reproduces the pattern.
    `.VPNavBarMenu .VPNavBarMenuLink` (prose.css) is the header CTA — the workspace link — and it
-   is built as `background: var(--color-accent); color: var(--color-on-accent)`. In the dark theme
-   the vendored remap sends the first to `CanvasText` and `--color-on-accent` resolves through
-   `--color-bg-primary` to `Canvas`, which is also the colour Chromium paints the backplate behind
-   every glyph — so the label is painted `Canvas` on a `Canvas` plate and disappears, leaving a
-   blank pill. Measured with decoded pixels rather than computed style, because `getComputedStyle`
+   is built as `background: var(--color-accent); color: var(--color-text-on-accent)`. In the dark
+   theme the vendored remap sends the first to `CanvasText` and the second to `Canvas`, which is
+   also the colour Chromium paints the backplate behind every glyph — so the label is painted
+   `Canvas` on a `Canvas` plate and disappears, leaving a blank pill. Measured with decoded pixels rather than computed style, because `getComputedStyle`
    reports `background: CanvasText; color: Canvas` and that reads as 21:1: distinct colours in the
    label's own text-node crop went 3 (RU) / 2 (EN) while a legible control on the same page measured
    248–408, and 241 / 221 after this rule. The light theme measured 345 both before and after, and
@@ -641,6 +741,11 @@
    rewrites to `Canvas` whatever `color` says, so it is invisible with or without a rule and a
    `color` declaration aimed at it would be dead code. Verified by measuring both ways. */
 @media (forced-colors: active) {
+  /* The docs-only colour token, onto the same system colour as the token it is the hover of. */
+  :root {
+    --color-accent-text-hover: CanvasText;
+  }
+
   /* `:not([inert]):not([hidden])` is specificity padding, not a guard — the same technique the
      vendored block uses. The component's own `:hover` rule is (0,3,0) and this sheet loads before
      prose.css, so matching it would lose the tie on source order; (0,4,0) wins outright and needs

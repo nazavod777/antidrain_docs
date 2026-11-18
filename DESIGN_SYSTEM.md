@@ -64,6 +64,19 @@ so a light palette had to be derived. Method: take each base colour into CIE
 Lab, move L\* until it clears 4.5:1 on `--color-bg-card-hover` (the worst light
 surface), hold a\* and b\* so the hue survives.
 
+When the site's palette moves, the light theme is re-run rather than
+re-invented. Relative luminance is a function of L\* alone, so each light step
+keeps the L\* it already has — that is its contrast decision, made against
+light surfaces that did not move — and takes its a\* and b\* from the dark value
+it follows: the site's graphite ramp for the neutrals, interpolated by L\*, and
+the site's accent, accent-hover, warning and success bases for the colours. A
+family the site did not move (danger, in V1) does not move here. Where a hue
+leaves sRGB at that L\*, reduce chroma along the same hue; clipping a channel
+instead is what bent the pre-V1 light accent text 6.5° of hue off the site's.
+Each value is then the nearest 8-bit colour that still meets its step's
+decision — plain rounding took `#f0f0f5` to `#eff0f4` and danger copy to
+4.50:1. In the V1 re-run no value landed more than 0.5 ΔE from its target.
+
 Two asymmetries that are easy to get wrong:
 
 - **`-text-hover` moves darker (−7 L\*), not lighter.** On a dark surface a
@@ -75,17 +88,45 @@ Two asymmetries that are easy to get wrong:
 If the site ever gains a light theme, these values should move there and be
 vendored back, the same way the dark palette is.
 
-### 3. A token that the site needs but does not define
+### 3. Site roles the light theme re-values, and two docs-only tokens
 
-- `--color-accent-text` — `#00d4aa` measures 1.9:1 on white and cannot carry
-  text. In dark mode it equals the accent; in light mode it is a darker step.
-  Use it for text and links, and `--color-accent` for fills, borders and active
-  states.
+The site owns three roles that docs used to declare for itself, and declares
+none of them any more: a docs-side declaration sits later in the cascade than
+the vendored block and would override the site's value.
 
-Plus `--color-on-accent` (ink on an accent fill) and `--color-code-surface`,
-which is an alias rather than a value: it resolves to the site's
-`--color-terminal-bg`, because docs is full of code blocks and none of them is a
-transaction log. The colour decision stays the site's; only the name is local.
+- `--color-accent-text` — the accent as copy. Use it for text and links, and
+  `--color-accent` for fills, borders and active states. The site's value,
+  `#4fdcc0`, measures 1.7:1 on white, so `light.css` takes a darker step.
+- `--color-text-on-accent` — ink on an accent fill. Docs called this
+  `--color-on-accent` until the site named it. `light.css` keeps its own value
+  even though the site's would read (5.51:1 on the light fill), because a token
+  the light block does not override is one the forced-colours remap reaches —
+  see §8.
+- `--color-focus-ring` — the ring's colour, apart from its shape
+  `--focus-ring`. `light.css` overrides the colour, never the shape, so the
+  forced-colours block's `--focus-ring: 2px solid Highlight` applies in both
+  themes.
+
+The scrim behind the mobile sidebar and the search dialog is the site's
+`--color-overlay-scrim`. Docs carried a `--color-scrim` of its own, a literal
+built from the pre-V1 page colour, which was a second name for one role and
+had no forced-colours mapping.
+
+Two colour tokens are docs-only. `--color-code-surface` is an alias rather
+than a value: it resolves to the site's `--color-terminal-bg`, because docs is
+full of code blocks and none of them is a transaction log. The colour decision
+stays the site's; only the name is local.
+
+`--color-accent-text-hover` is a value, because docs has a state the site does
+not: a hovered link in running copy. VitePress paints it with
+`--vp-c-brand-2`, and the only accent the site has for a hover is the *fill*
+`--color-accent-hover`, which as text is 3.01:1 on the light page. So the step
+is derived here by the §2 rule, −7 L\* in light and +7 L\* in dark at the
+accent text's own a\* b\*: `#006956` (6.66:1 on the light page, 5.88 on
+`bg-card-hover`) and `#66f0d3` (13.85 and 11.58 in dark). `vp-bridge.css` maps
+both `--vp-c-brand-2` and `--vp-code-link-hover-color` onto it. In forced
+colours it is `CanvasText`, like the rest of the copy. If the site ever names
+a hovered-copy accent, it replaces this one and is vendored.
 
 ### 4. Accent-filled controls carry an accent-text border
 
@@ -129,20 +170,20 @@ sidebar — 1680px cost 120px of sidebar at exactly 1440px wide. VitePress's
 The vendored block already carries the site's forced-colours work: it remaps the palette onto
 system colours, and it repairs the "primary button loses its label" collision for a list of site
 component classes. That second fix **cannot** reach this repository. Its selector list is
-`.wa__btn--primary`, `.ac__withdraw` and friends, none of which exist here; and both halves of the
-collision here are docs-only tokens (`--color-accent-text`, `--color-on-accent`) that the site has
-never declared. So `tokens.css` carries one docs-only rule below the deviation marker, for the one
-control in this theme that reproduces the pattern.
+`.wa__btn--primary`, `.ac__withdraw` and friends, none of which exist here. The tokens on both
+halves of the collision (`--color-accent`, `--color-text-on-accent`) are the site's own, but its
+repair is scoped by selector, not by token. So `tokens.css` carries one docs-only rule below the
+deviation marker, for the one control in this theme that reproduces the pattern.
 
 The control is the header CTA, `.VPNavBarMenu .VPNavBarMenuLink` in `prose.css` — the workspace
-link — built as `background: var(--color-accent); color: var(--color-on-accent)`. In the **dark**
-theme the remap sends the fill to `CanvasText` and `--color-on-accent` resolves through
-`--color-bg-primary` to `Canvas`. `Canvas` is also the colour Chromium paints its backplate behind
+link — built as `background: var(--color-accent); color: var(--color-text-on-accent)`. In the
+**dark** theme the remap sends the fill to `CanvasText` and the ink to `Canvas`. `Canvas` is also the colour Chromium paints its backplate behind
 every glyph, so the label is painted onto a plate of its own colour and vanishes, leaving a blank
 pill. `getComputedStyle` reports `background: CanvasText; color: Canvas` throughout — 21:1 on
 paper — so **only decoded pixels can see this**. Measured as distinct colours in the label's own
 text-node crop: **3 (RU) and 2 (EN) while lost, 241 and 221 after the rule**, against 248–408 for
-labels on the same page that were never filled.
+labels on the same page that were never filled. Those figures predate the V1 palette; the ink was
+then `--color-bg-primary` under a docs-only name, and it mapped to the same `Canvas`.
 
 Two places this deliberately differs from the site's version of the same fix, both because this
 control is a bordered `<a href>` rather than a borderless `<button>`:
@@ -164,9 +205,13 @@ would lose the tie on source order. Dropping the padding was verified to reprodu
 
 Two measured facts worth not re-discovering:
 
-- **The light theme never sees the remap at all.** It lives on `:root` (0,1,0) and `light.css`
-  overrides the same tokens on `:root:not(.dark)` (0,2,0), so in the light theme `--color-accent`
-  stays `#00a982` and `--color-on-accent` stays `#04110e`. Those are author colours, which is
+- **The light theme sees the remap only where `light.css` does not override.** The remap lives on
+  `:root` (0,1,0) and `light.css` overrides on `:root:not(.dark)` (0,2,0), so in the light theme
+  `--color-accent` stays `#00a88b` and `--color-text-on-accent` stays `#04110e`. The one remapped
+  token docs reads in that theme is the ring's shape, `--focus-ring: 2px solid Highlight`, on
+  purpose (§3); the V1 roles `light.css` leaves alone are ones no docs rule reads. A new token read
+  in the light theme needs a light value for this reason as much as for contrast. The overridden
+  ones are author colours, which is
   exactly what Chromium's own `forced-color-adjust` is for, and it maps them to a legible pair
   without help — every candidate measured clean. **This is not a bug to fix casually:** repairing
   the specificity would move the light theme onto the same system-colour pairs as the dark one and
@@ -180,6 +225,14 @@ Two measured facts worth not re-discovering:
 
 `check:layout` protects the rule with a forced-colours pass — see `TESTING.md`.
 
+### 9. The type faces are named but not shipped
+
+The vendored stacks start with `'Onest Variable', 'Onest Fallback'` and `'JetBrains Mono
+Variable'`. The site declares those faces in its own `fonts.css`, which is not vendored, and docs
+ships none of the font files — so here the stacks fall through to `system-ui` and `ui-monospace`.
+That is accepted (owner's decision, 18.11.2026), not an oversight to repair by copying font files
+in.
+
 ## Callouts
 
 Callouts use the site's status-surface formula: 1px hairline in `-border`, fill in
@@ -191,8 +244,8 @@ re-discovering:
   the text floating: 21px above the title and 29px below the last line, because
   the block's padding stacked with the paragraph's own 8px bottom margin. First
   and last children now have their block margins zeroed so the padding is the
-  only vertical space, which is what makes the block symmetric (15px/15px at
-  desktop, 13px/13px at mobile). The landing page's "wallet at risk" bar is the
+  only vertical space, which is what makes the block symmetric (13px/13px below
+  1440px, 17px/17px from 1440px, measured on the V1 spacing scale). The landing page's "wallet at risk" bar is the
   same kind of plaque and shares the tokens — anything else tinted-and-bordered
   should too, rather than re-deriving the numbers.
 - **Scoped to `:is(.vp-doc, .docs-landing)`** — the root landing is a
@@ -233,6 +286,33 @@ Search is present and working on every real docs page. If the picker ever
 grows into a searchable page, the fix is to make `/` part of a real locale
 rather than to re-enable a control over a one-page index.
 
+## The search dialog
+
+VitePress's local-search dialog has states nothing else renders, and three of
+them were below WCAG in the light theme before 18.11.2026:
+
+- **The selected result is marked by its border alone** — VitePress paints no
+  fill for it; `--vp-local-search-result-selected-bg` is only the end colour of
+  the truncation gradient. The border was the translucent accent border at
+  1.4:1, so `vp-bridge.css` maps it to `--color-accent-text`, the teal every
+  accent boundary here uses: 5.15:1 in light, 10.90 in dark.
+- **Unselected excerpts were faded to `opacity: 50%`.** That is 2.46:1 on the
+  light dialog, and no colour survives it — even black at 50% over white is
+  3.95:1. `prose.css` restores full opacity and steps the excerpt back to
+  `--color-text-muted` instead.
+- **The `#` that marks a section result was faded to `opacity: 0.5`** in the
+  accent: 2.11:1 in light, 3.57 in dark. Same remedy: full opacity, muted
+  colour. The selected result keeps VitePress's own accent on it.
+
+`check:contrast` cannot see an opacity, so `check:layout` opens the dialog in
+both themes, runs a query and measures every text node in it composited through
+every ancestor's background and opacity, plus the selected border and the
+focused field's border at 3:1 on every side, against the pixel inside and the
+pixel outside. A side counts only when it is drawn — a style other than `none`
+or `hidden` and a width above zero — and the pass fails unless it actually
+measured text in an unselected excerpt and a rendered selected result: counted
+from what was measured, not from what the DOM holds. See `TESTING.md`.
+
 ## Accessibility rules carried over from the site
 
 - Use `:focus-visible`, never bare `:focus`.
@@ -247,6 +327,22 @@ rather than to re-enable a control over a one-page index.
 
 `npm run check:contrast` verifies every text/surface pair in both themes and
 the focus-ring rule. It reads the values out of the CSS rather than duplicating
-them, so editing a token and forgetting to re-check is a build failure. It is
+them, so editing a token and forgetting to re-check is a build failure. What it
+reads is what the browser applies at rest: the `:root` and `:root:not(.dark)`
+blocks of `tokens.css`, `light.css` and `vp-bridge.css` in import order, with
+comments stripped (a `/*` inside a quoted string is text) and `@media` blocks
+ignored, so neither a commented-out value nor the forced-colours remap can stand
+in for the real one. The ring is read the way the `outline` shorthand is
+parsed: every `var()` in `--focus-ring` substituted, width included, then at
+most one width, one style and one colour. A second of any kind, a zero width, a
+style of `none`, `hidden` or `auto`, or no colour of its own fails, because the
+browser would draw no ring or one this check cannot measure. A colour is `#` and
+six hex digits; a value it cannot parse — `4fdcc0` without its `#`, modern
+space-separated `rgb()` — fails with the token's name, and never falls back to
+the dark value. The inline-code surface may be opaque or a tint over the page,
+and is measured as whichever it is. Beyond the surfaces it measures the states VitePress reads from the
+bridge — link hover (`--vp-c-brand-2`), a link in inline code hovered, the ink
+on the accent fill at rest and hovered, each callout title on its own family's
+tint at that family's alpha, and the selected search result's border. It is
 the analogue of the site's `checkDesignTokens.mjs` and
 `checkInteractionAffordances.mjs`.
