@@ -45,6 +45,10 @@
      exists and is waiting, where a ghost says it is broken. */
   --color-bg-disabled: #2a2d36;
   --color-text-disabled: #aab0bc;
+  /* The plate's own edge: the plate colour, so the edge disappears into it here, and its own role so
+     forced colours can draw it — there the plate is `Canvas` on a `Canvas` page and an edge in the
+     plate colour would leave a label floating with no button around it. */
+  --color-border-disabled: var(--color-bg-disabled);
 
   /* The transaction log is a terminal: it deliberately sits darker than any app surface and prints
      in its own near-white. Named here so it is a decision with an owner rather than two literals
@@ -127,24 +131,25 @@
      clears 8:1 on every surface including bg-selected, and it stays distinct from a teal fill. */
   --color-focus-ring: #4fdcc0;
 
-  /* Type steps for small text. Each is a clamp, so a phone gets a readable floor while the desktop
-     size stays where the surfaces were designed: at a 16px root the old raw values landed between
-     9.0px and 11.8px, which is where error messages and token labels lived. The px ceiling keeps the
-     21px desktop root from inflating them.
+  /* Type steps for small text. The two dense ones are clamps, so a phone gets a readable floor while
+     the desktop size stays where the surfaces were designed: at a 16px root the old raw values landed
+     between 9.0px and 11.2px, which is where error messages and token labels lived. The px ceiling
+     keeps the 21px desktop root from inflating them.
 
      --font-size-2xs replaces the 0.56–0.66rem band (mobile 9.0–10.6px → 11px)
      --font-size-xs  replaces 0.68–0.70rem      (mobile 10.9–11.2px → 12px)
-     --font-size-sm  replaces 0.72–0.74rem      (mobile 11.5–11.8px → 12px)
 
      Nothing below --font-size-2xs exists on purpose: 11px is the floor this product accepts for text
-     a user has to read to make a decision about their own money.
+     a user has to read to make a decision about their own money. These two predate V1 and are kept
+     for the densest surfaces only — a chain-id chip, a badge inside a 44px header box — where the
+     next step up would not fit.
 
-     These three predate V1 and are still what the components read. V1's smallest step is 14px, and
-     `--font-size-sm` takes it in the component sweep, together with the raw sizes it sits among —
-     moved alone, a 14px "small" would outsize the 0.78rem body copy beside it. */
+     `--font-size-sm` is V1's small step: 14px at a 16px root, the size of secondary copy, labels and
+     the data set in JetBrains Mono. It is in rem like the scale below rather than clamped, so it
+     keeps V1's 14:16 relation to the body on the 18px and 21px roots of the wider tiers. */
   --font-size-2xs: clamp(11px, 0.62rem, 13px);
   --font-size-xs: clamp(12px, 0.7rem, 14.5px);
-  --font-size-sm: clamp(12px, 0.73rem, 15.5px);
+  --font-size-sm: 0.875rem;
 
   /* The V1 scale above the small steps: a 16px body and a 1.25 ratio upward (20 / 25 / 31 / 39 /
      49 at a 16px root). In rem, so the 18px and 21px roots of the wider tiers grow them the same way
@@ -168,9 +173,9 @@
   --font-weight-strong: 600;
 
   /* Onest for everything a person reads; JetBrains Mono for what a person compares character by
-     character — addresses, hashes, amounts — and nothing else. The faces are declared in
-     `fonts.css`, not here, because this file is copied into the documentation, which ships none of
-     the font files. `Onest Fallback` is the metric-adjusted local face that holds the line box while
+     character — addresses, hashes, amounts, code — and nothing else. The faces are declared in the
+     `src/styles/fonts*.css` sheets, not here, because this file is copied into the documentation,
+     which ships none of the font files. `Onest Fallback` is the metric-adjusted local face that holds the line box while
      Onest downloads. */
   --font-family: 'Onest Variable', 'Onest Fallback', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
@@ -361,6 +366,7 @@
     --color-bg-raised: Canvas;
     --color-bg-selected: Canvas;
     --color-bg-disabled: Canvas;
+    --color-border-disabled: GrayText;
 
     --color-text-primary: CanvasText;
     --color-text-secondary: CanvasText;
@@ -375,8 +381,8 @@
     --color-accent-text: CanvasText;
     --color-accent-dim: Canvas;
     --color-accent-border: CanvasText;
-    /* The same ink the legacy primary buttons take from --color-bg-primary, so moving a label onto
-       this token changes nothing here and the backplate check below still sees the pair. */
+    /* The same ink the primary buttons took from --color-bg-primary before they moved onto this
+       token, so the move changed nothing here and the backplate check below still sees the pair. */
     --color-text-on-accent: Canvas;
 
     --color-danger: CanvasText;
@@ -461,8 +467,8 @@
 
   /* The same collision, on a different shape of control: not a state a control enters
      (`aria-current`, `aria-pressed`, …) but a "primary" button's unconditional look — the pattern
-     `background: var(--color-accent); color: var(--color-bg-primary)`, which this mode's remap above
-     resolves to `background: CanvasText; color: Canvas`. `Canvas` is also the exact colour Chromium
+     `background: var(--color-accent); color: var(--color-text-on-accent)` (`--color-bg-primary`
+     before V1), which this mode's remap above resolves to `background: CanvasText; color: Canvas`. `Canvas` is also the exact colour Chromium
      paints the backplate behind every glyph, so the label vanishes no matter what the button's own
      background is — found on `WalletActions`' "Generate Wallet" button, and confirmed by grepping
      every `background: var(--color-accent)` rule in the component tree and checking each candidate's
