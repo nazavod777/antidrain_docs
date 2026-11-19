@@ -33,11 +33,13 @@ Prepare:
 - The correct network
 - A donor wallet to pay gas
 
+Before it lets you build, the site checks the donor and every wallet you added: where each one stands in its queue of transactions, and whether it really has a delegation to remove. You can follow this in the **Wallet check** block above the list of wallets — advanced mode calls it **Nonce Sync**. If a check fails, **Build Transaction** stays unavailable and a **Check Again** button appears in that block. A failed check of a wallet you added also shows in that wallet's row: **Could not check this wallet** (in advanced mode, **Nonce fetch failed**) or **Delegation check failed**. The donor has no row in that list, so when only the donor's check failed, the button appears with no row marked as failed: it is the donor's check that failed, and the button repeats that one. Press **Check Again** first. It asks again only for the checks that failed, sends nothing to the blockchain and spends no gas, and a check that did not get through once often does on the next try. A screen reader announces how it ended: *All wallets checked.* or *Some wallets still could not be checked.* One case it cannot fix: if the page also shows *These wallets could not be checked from this browser*, the network refuses requests from a browser, so asking it again gets the same refusal. Follow the line under that warning instead: *Pick another network in the header and try again.*
+
 When to Stop:
 
 - The site says there is no delegation
-- [Nonce](/en/glossary#nonce) loading fails — the nonce is the address's transaction counter
-- RPC cannot check delegation
+- [Nonce](/en/glossary#nonce) loading still fails after **Check Again** — the nonce is the address's transaction counter
+- RPC still cannot check delegation after **Check Again**
 - You are not sure you added the correct wallet
 
 ## Custom TX Builder {#custom-batch}
