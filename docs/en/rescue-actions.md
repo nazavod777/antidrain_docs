@@ -70,7 +70,7 @@ What you added with **Add by hand** in the wallet's block is part of this rescue
 
 Leave **Recipient Address** empty. The step says it under the list: *Leave the recipient empty to send to your safe address from “Where to send”.* Each transfer then goes to the safe address you enter on the next step.
 
-You can type another recipient into a row. The site warns you in two cases:
+The field is optional. You can type another recipient into a row, and when every row has one, **Where to send** needs no safe address and says so: *No row in this batch uses a safe address from this step: each one names where it goes. So none is needed here.* The site warns you about a recipient in two cases:
 
 - *This recipient is the contract of a token you are rescuing. Tokens sent to a token contract are usually lost for good — check the address.*
 - *This sends coins to a compromised wallet. The attacker holds its key and can take them at once.*

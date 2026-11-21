@@ -673,6 +673,10 @@ Save the error and tx hash if there is one.
 
 Check whether the transaction was actually broadcast. Sometimes a UI error does not mean nothing happened on-chain.
 
+The message under the send controls says what happened to this step and what to do next, in that order. Several of them ask you first to open the gas wallet address or the transaction hash in an explorer: the transaction may still have reached the network, and sending again before you know would spend gas a second time.
+
+Then press **Retry — Back to Check**. It takes you back to **Check**, where the plan is prepared again from what you entered; simulate it, approve it with **Proceed to Fund Gas Wallet**, and top up and send as before. When the message is about Permit signatures, the permits are signed again there as well. Two messages ask for one more thing — an approval in the batch addressed to a wallet, and a token transfer that also sends native currency: after **Retry — Back to Check**, change that entry on **What to rescue**.
+
 ## Next
 
 - [Gas Wallet Asset Withdrawal](/en/asset-manager) — what to do with what is left on the gas wallet after sending.

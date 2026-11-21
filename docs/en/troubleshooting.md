@@ -137,13 +137,13 @@ The transaction plan is valid only for a limited time. This prevents old gas and
 
 What to do:
 
-1. return to **Check** — on the top-up and send screens the **Return to simulation and approve again** button beside the message takes you there;
+1. return to **Check** — on the top-up and send screens the **Return to Check and approve again** button beside the message takes you there;
 2. run simulation again;
 3. approve the new plan by pressing **Proceed to Fund Gas Wallet**;
 4. check the top-up screen again;
 5. continue to the send screen.
 
-These same steps are the fix whenever the site refuses a plan and tells you to build it again, and an expired plan is only one of the reasons it can give. For what happened to your funds, read the message itself rather than guessing. Where it says nothing was signed and nothing was sent, building the plan again costs you nothing but the time. Where it says *this step* was not signed or not sent, a plan can have more than one step and an earlier one may already have gone through — the transaction log above the message is what lists them, and rebuilding is still the way forward.
+These same steps are the fix whenever the site refuses a plan and tells you to prepare it again, and an expired plan is only one of the reasons it can give. After a failed send the message names the button to press, **Retry — Back to Check**: it takes you to **Check** in the same way, and the plan is prepared again there. For what happened to your funds, read the message itself rather than guessing, and do first whatever it asks first — some messages ask you to look up the gas wallet address or the transaction hash in an explorer before anything else. Where it says nothing was signed and nothing was sent, preparing the plan again costs you nothing but the time. Where it says *this step* was not signed or not sent, a plan can have more than one step and an earlier one may already have gone through — the transaction log above the message is what lists them, and preparing the plan again is still the way forward.
 
 There is one exception. When the message says the plan's Permit signatures are expiring, running the simulation again does not help: a new plan cannot outlast the signatures it is built from. On the top-up and send screens, press **Return to Check and sign again**: it takes you back to **Check**, where the rescue is prepared again with new signatures; then simulate and approve it as before. When **Check** itself says the signatures expire too soon, the button there is **Sign again**. [When Permit Signatures Are Expiring](/en/simulation-funding-sending#when-permit-signatures-are-expiring) describes where each of these messages appears, and [Transfer by signature (Permit)](/en/rescue-actions#permit-rescue) describes the method.
 
@@ -187,7 +187,7 @@ Two things are possible:
 - The transaction was sent and is waiting for confirmation
 - The transaction reverted or was rejected by the network
 
-Do not send again until you understand what happened to the first tx hash.
+Do not send again until you understand what happened to the first tx hash. If the network rejected it, **Retry — Back to Check** takes you back to **Check**, where the plan is prepared again — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
 
 ## Some Saved Data Was Removed
 

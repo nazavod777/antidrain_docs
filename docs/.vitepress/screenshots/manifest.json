@@ -17,7 +17,7 @@
         ]
       },
       "02-compromised-added": {
-        "image": "1db69d3ebf85fdb00aa2686681a51f13307d7b636981dcb4a013d2a77c7dc9fd",
+        "image": "af1e201c2884bb426c4a3d9e409dced09a3d44459611e41ed4fbe706bdd6f10e",
         "nodes": [
           {"tag":"section","box":[0,0,952,419],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"Взломанные кошельки","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},
@@ -42,7 +42,7 @@
         ]
       },
       "03-assets": {
-        "image": "49434ffe94589d9d3e1925a63cd3c47476d32c7c8d90dcae3c6e50dfbe39d36a",
+        "image": "b00f05901f42a120f34cb056fc16cbc4601c9c922b6dd3348e7b624216d1cdf3",
         "nodes": [
           {"tag":"section","box":[0,0,952,972],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"Что спасаем","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},
@@ -87,7 +87,7 @@
         ]
       },
       "04-header": {
-        "image": "d696c3aab2b93ecd21c6022f6ea7bc7659785c8c050786ea49229ca15c864430",
+        "image": "ae89aa20da84ce548a9656cc0664157b9c33bac1097777b475be39fe9b0578db",
         "nodes": [
           {"tag":"header","box":[0,0,1440,85],"style":"rgb(236, 238, 242) | rgba(10, 10, 15, 0.96) | rgb(236, 238, 242) rgb(236, 238, 242) rgb(30, 32, 40) | 0px 0px 1px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 0px | normal | block | 1"},
           {"tag":"a","text":"AntiDrain","box":[48,20,186,44],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 32.8125px | 600 | 32.8125px | 0px | 12px | flex | 1"},
@@ -147,7 +147,7 @@
         ]
       },
       "06-tx-erc20": {
-        "image": "e504ea6c8c5af7b39da171b0e4887b5372f80d3cc7c91bede641fc6e6df632de",
+        "image": "ebea00d926b16e1249072350431fd73e509aa4a2805e25c0c66e9fb02665e6a8",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Перевод токенов (ERC-20)","box":[13,15,239,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -159,7 +159,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Адрес получателя","box":[432,76,127,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,57,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Сумма","box":[13,172,47,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -179,7 +179,7 @@
         ]
       },
       "07-tx-erc721": {
-        "image": "4ad0e1edcaac0a28b6509ecbdcd3f1e2b14fe4edb2a96e1c241344f35c3cec19",
+        "image": "3fd4df672281f68ef3c0479acb80bc6ec2e7fb1da97dfc9061d5ff7c9da37521",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Перевод NFT (ERC-721)","box":[13,15,207,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -191,7 +191,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Адрес получателя","box":[432,76,127,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Идентификатор(ы) токена","box":[13,172,180,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -200,7 +200,7 @@
         ]
       },
       "08-tx-erc1155": {
-        "image": "245787b4b10382313a514b222b84aa0e4098f4a399bf3f82d1d12b9492933dca",
+        "image": "4b3c1a2f04033547e60e9a076edff59bf980e6419e9db6c4e6d6c05fe2d7408b",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Перевод мульти-токена (ERC-1155)","box":[13,15,312,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -212,7 +212,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Адрес получателя","box":[432,76,127,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[563,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Идентификатор(ы) токена","box":[13,172,180,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -290,7 +290,7 @@
         ]
       },
       "12-gas-wallet-created": {
-        "image": "1f260c32f271c290406605fc07d1c87dc5066c6f499c42e0054bf1de856d3115",
+        "image": "a53a8279cc328420e794793194350fdede4ea21dabdc5c472eff81730343fab7",
         "nodes": [
           {"tag":"div","box":[0,0,952,781],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"Кошелёк для газа","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},
@@ -346,7 +346,7 @@
         ]
       },
       "02-compromised-added": {
-        "image": "7f37554b4ec54189c8c6cdc68da6edcdd8297c167a4784dfb21a52d28377d36d",
+        "image": "832833f09ac0674f6ac2bca400a1cae5640146456da3601cfb20364b55463460",
         "nodes": [
           {"tag":"section","box":[0,0,952,419],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"Compromised wallets","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},
@@ -371,7 +371,7 @@
         ]
       },
       "03-assets": {
-        "image": "95e84ff17b1602df98a36119ef2a9458e9ad32e77331845afe066a3aa760e6c3",
+        "image": "8dc701132e26b950aae6e36827d33fadc7c6178f8423611d6d72a768a71991cb",
         "nodes": [
           {"tag":"section","box":[0,0,952,944],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"What to rescue","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},
@@ -416,7 +416,7 @@
         ]
       },
       "04-header": {
-        "image": "75a7580a21c4254f55e5bbf4a9ce94f254d58f3eca09254789e271a1e954c402",
+        "image": "57121d22aefccb5a0b059996ccdaf5e5f2634fe699206804e06485e445d95acc",
         "nodes": [
           {"tag":"header","box":[0,0,1440,85],"style":"rgb(236, 238, 242) | rgba(10, 10, 15, 0.96) | rgb(236, 238, 242) rgb(236, 238, 242) rgb(30, 32, 40) | 0px 0px 1px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 0px | normal | block | 1"},
           {"tag":"a","text":"AntiDrain","box":[48,20,186,44],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 32.8125px | 600 | 32.8125px | 0px | 12px | flex | 1"},
@@ -476,7 +476,7 @@
         ]
       },
       "06-tx-erc20": {
-        "image": "d8b954a63110b192e0d4a0fdb13d3ed834d69eb66b90bc31a6ddff8f3196794d",
+        "image": "ba98e92f0a7248adfc9485bd6fd6d79a455d5c3c43a93d30d2f82f55f3682684",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Transfer Tokens (ERC-20)","box":[13,15,222,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -488,7 +488,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Recipient Address","box":[432,76,123,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,63,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Amount","box":[13,172,53,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -508,7 +508,7 @@
         ]
       },
       "07-tx-erc721": {
-        "image": "c093ec5fd7e34d24514b5bc47c1e02d769e1a67a0577b0edfeee9f2a82f7e083",
+        "image": "42a35f4391443fcb79df9ac7ddea8180a7483f93ab7c188d6f7471f86fd9abbf",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Transfer NFT (ERC-721)","box":[13,15,201,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -520,7 +520,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Recipient Address","box":[432,76,123,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Token ID(s)","box":[13,172,74,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -529,7 +529,7 @@
         ]
       },
       "08-tx-erc1155": {
-        "image": "737e0e7dfaadca7341a8b80a76dff97afc73d37e0e43ef4d0b7710e5b8c862a9",
+        "image": "a1b8343c98ed0ccdcfc9e07ef2179a22a0672b58ffef3bea4781dd525b9348bf",
         "nodes": [
           {"tag":"div","box":[0,0,854,253],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(30, 32, 40) | 1px | 8px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 10px 12px | 8px | flex | 1"},
           {"tag":"span","text":"Transfer NFT (ERC-1155)","box":[13,15,211,28],"style":"rgb(143, 215, 154) | rgba(0, 0, 0, 0) | rgb(143, 215, 154) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 18.375px | 500 | 27.5625px | 0px | normal | block | 1"},
@@ -541,7 +541,7 @@
           {"tag":"input","text":"0x...","box":[13,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[432,55,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Recipient Address","box":[432,76,123,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
-          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(229, 72, 77) | rgba(0, 0, 0, 0) | rgb(229, 72, 77) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
+          {"tag":"span","text":"*","box":[559,76,6,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 0.55"},
           {"tag":"input","text":"0x...","box":[432,102,409,44],"style":"rgb(236, 238, 242) | rgb(12, 13, 16) | rgb(116, 122, 136) | 1px | 4px | \"JetBrains Mono Variable\", ui-monospace, Menlo, Consolas, monospace | 18.375px | 400 | normal | 0px 10px | normal | block | 1"},
           {"tag":"label","box":[13,151,409,44],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | 4px | flex | 1"},
           {"tag":"span","text":"Token ID(s)","box":[13,172,74,23],"style":"rgb(142, 148, 161) | rgba(0, 0, 0, 0) | rgb(142, 148, 161) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 14.5px | 400 | 23.2px | 0px | normal | block | 1"},
@@ -619,7 +619,7 @@
         ]
       },
       "12-gas-wallet-created": {
-        "image": "9311857e222d12c034936216beb2ecaa0b41466941782360e503f4e0bb100f6a",
+        "image": "395ced155f1ffd9b711e957dd92cea3b357197c0a5e5ed2252055fd779c124a5",
         "nodes": [
           {"tag":"div","box":[0,0,952,781],"style":"rgb(236, 238, 242) | rgb(18, 19, 23) | rgb(30, 32, 40) | 1px | 16px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 21px | 400 | 31.5px | 48px | 20px | flex | 1"},
           {"tag":"h2","text":"Gas Wallet","box":[49,49,854,33],"style":"rgb(236, 238, 242) | rgba(0, 0, 0, 0) | rgb(236, 238, 242) | 0px | 0px | \"Onest Variable\", \"Onest Fallback\", system-ui, sans-serif | 26.25px | 600 | 32.8125px | 0px | normal | block | 1"},

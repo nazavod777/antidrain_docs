@@ -39,6 +39,8 @@ The site checks the address before you can go on. It refuses one of your comprom
 
 **Remove delegation** moves nothing, so with that method this step only says *This rescue moves nothing, so no address is needed.* and counts as done.
 
+The same happens with **Transfer assets** when every transfer on **What to rescue** names a recipient of its own. Then the step says *No row in this batch uses a safe address from this step: each one names where it goes. So none is needed here.* and counts as done as well.
+
 ## 4. Gas wallet {#1-donor-wallet}
 
 Create or import the gas wallet: a new, clean wallet that pays the network fee and sends the rescue. It is not the safe address, and it is never one of the compromised wallets.
