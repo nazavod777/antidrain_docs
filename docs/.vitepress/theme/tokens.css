@@ -562,12 +562,7 @@
      the accent fill; the gate found the pair before anything shipped. */
   .share-card__btn--primary:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .share-card__btn--primary:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .cxp__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .cxp__network-review-btn:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .permit-wallet-card__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .dwp__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .rdp__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .prp__add-confirm:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .action-btn:hover:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]) {
     background: Canvas;
     color: CanvasText;
