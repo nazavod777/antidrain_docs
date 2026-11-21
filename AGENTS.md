@@ -131,6 +131,9 @@ belong to the product: `../antidrain_site/AGENTS.md` §4.
 - One concept, one name, everywhere, in both languages. If you find two names
   for one thing, that is a defect — fix it or report it, do not add a third.
 - `chain ID` is never translated into Russian; the product keeps it Latin.
+- A Permit signature is «подпись Permit» in Russian, never «разрешение»: the
+  product reserves that word for `approve` (owner decision of 21.11.2026). The
+  English screen keeps calling it a permit.
 - Keep a term in English only when it is literally an on-screen label. A term
   that has a Russian equivalent the product itself uses gets the Russian one.
 
