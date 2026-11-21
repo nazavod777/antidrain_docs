@@ -44,7 +44,7 @@ Sentences answered with **Try again** include:
 - *Whether a wallet is delegated is not known yet.* — a reading is still on its way. Wait a moment, then press **Try again**.
 - *Whether a token supports permits could not be read.* or *The transaction count of the wallets listed below could not be read.* — the network did not answer; the second one lists the wallets under it. If pressing **Try again** brings the same sentence back, choose another [RPC](/en/glossary#rpc) address for this network in the header.
 - *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network or RPC address in the header, then try again.* — do what it says; trying again with the same address will not help.
-- *A permit has expired.* or *A permit could not be signed.* — this step makes the signatures itself, so trying again signs them afresh.
+- *A permit has expired.*, *A permit expires too soon to send safely.* or *A permit could not be signed.* — this step makes the signatures itself, so **Try again** signs them afresh. Once the rescue is prepared, signatures that run short get a sentence of their own and the **Sign again** button instead — see [When Permit Signatures Are Expiring](#when-permit-signatures-are-expiring).
 - *Your rescue could not be prepared. Nothing was sent.* — something went wrong that has no sentence of its own.
 
 ### Running the Simulation
