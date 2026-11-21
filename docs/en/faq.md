@@ -7,41 +7,41 @@ description: Frequently asked questions about AntiDrain, wallet recovery, and re
 
 ## Will AntiDrain block an attack automatically?
 
-No. AntiDrain does not monitor wallets and does not block transactions automatically. You prepare and send every flow yourself.
+No. AntiDrain does not monitor wallets and does not block transactions automatically. You prepare and send every rescue yourself.
 
 ## I am completely new. Where should I start?
 
-Start with a new safe recipient address and `https://antidrain.me/workspace`. Create a donor, select the network, build one clear action, run simulation, and do not send until you understand the summary.
+Start with a new wallet for your safe address and `https://antidrain.me/workspace`. Select the network, add the compromised wallet, choose one clear method, create a gas wallet, run the simulation on the **Check** step, and do not send until you understand the summary.
 
 ## Do my keys leave the browser?
 
 The site is a client-side app. Keys are used in the browser. This does not remove browser, extension, XSS, or local storage risks.
 
-## Can I use my main wallet as the donor?
+## Can I use my main wallet as the gas wallet? {#can-i-use-my-main-wallet-as-the-donor}
 
-Technically yes, but it is safer to use a separate donor wallet with only the required amount.
+Technically yes, but it is safer to use a separate gas wallet with only the required amount.
 
 ## Where should rescued funds go?
 
-To a new safe recipient wallet. Do not send funds back to an address whose private key may be stolen.
+To your safe address: a new wallet only you control. Every method delivers there. Do not send funds back to an address whose private key may be stolen.
 
-## When should I fund the donor?
+## When should I top up the gas wallet? {#when-should-i-fund-the-donor}
 
-After successful simulation, on the Fund Donor step. The site shows **Total to Fund** and **Remaining to Fund**. Before that, do not keep a large balance on the donor.
+After a successful simulation, on the last step, **Top up and send**. The site shows **Total to Fund** and **Remaining to Fund**. Before that, do not keep a large balance on the gas wallet.
 
 ## What should I do after a successful rescue?
 
-Check recipient balance, save the tx hash, withdraw leftovers from the donor, and stop using the compromised key. Erasing the donor wallet is the one step that waits: the text above **Erase keys from this browser** has to say the network has confirmed the rescue is permanent first. The site keeps checking that by itself for as long as the sending step is open; there is nothing to press.
+Check the safe address balance, save the tx hash, withdraw leftovers from the gas wallet, and stop using the compromised key. Erasing the gas wallet is the one step that waits: the text above **Erase keys from this browser** has to say the network has confirmed the rescue is permanent first. The site keeps checking that by itself for as long as the sending step is open; there is nothing to press.
 
-## The transaction is confirmed. Why can I not erase the donor wallet?
+## The transaction is confirmed. Why can I not erase the gas wallet? {#the-transaction-is-confirmed-why-can-i-not-erase-the-donor-wallet}
 
-Because for a while — from a few seconds to about half an hour, depending on the network — a network can still reshuffle its most recent blocks, and a transaction reshuffled away stops having happened. The donor holds the only key that could send the rescue again if that happens, so the site will not let you throw it away until your transaction is proved permanent. The same check guards **Generate Wallet** and **Import Wallet**, because a new donor is written over the stored one. Nothing is wrong and nothing is lost — press **Erase and reload** again later; where the site knows how long your network usually takes, the dialog's notice says so. Read the notice the dialog adds before you settle in to wait, though: if it says the transaction is not in a block yet and the place in the queue it was signed for is still free for it, the send step can replace that transaction rather than wait it out. Both cases are covered in [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld) and [After Sending: Is the Transaction Permanent?](/en/simulation-funding-sending#after-sending-is-the-transaction-permanent).
+Because for a while — from a few seconds to about half an hour, depending on the network — a network can still reshuffle its most recent blocks, and a transaction reshuffled away stops having happened. The gas wallet holds the only key that could send the rescue again if that happens, so the site will not let you throw it away until your transaction is proved permanent. The same check guards **Generate Wallet** and **Import Wallet**, because a new gas wallet is written over the stored one. Nothing is wrong and nothing is lost — press **Erase and reload** again later; where the site knows how long your network usually takes, the dialog's notice says so. Read the notice the dialog adds before you settle in to wait, though: if it says the transaction is not in a block yet and the place in the queue it was signed for is still free for it, the send step can replace that transaction rather than wait it out. Both cases are covered in [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld) and [After Sending: Is the Transaction Permanent?](/en/simulation-funding-sending#after-sending-is-the-transaction-permanent).
 
 ## The transaction has been sent and is not in a block. What can I do?
 
 Press **Check again** in the line under the send buttons first. It costs nothing, it asks the network afresh, and a transaction that has simply arrived ends the question on its own. If that same line also says the place in the queue your transaction was signed for is still free for it, there is a second button beside it — **Replace with a higher gas price** — which rebuilds the rescue for that same place in the queue and outbids what is waiting there.
 
-Do not send the rescue a second time yourself. A second transaction from the donor takes the *next* place in the queue and waits behind the first, so you would pay for both and arrive no sooner. The full answer, including what to do when a network turns a replacement down, is [Sent, Not in a Block Yet, and Replaceable](/en/simulation-funding-sending#sent-not-in-a-block-yet-and-replaceable).
+Do not send the rescue a second time yourself. A second transaction from the gas wallet takes the *next* place in the queue and waits behind the first, so you would pay for both and arrive no sooner. The full answer, including what to do when a network turns a replacement down, is [Sent, Not in a Block Yet, and Replaceable](/en/simulation-funding-sending#sent-not-in-a-block-yet-and-replaceable).
 
 ## Why do I need simulation?
 
@@ -53,21 +53,21 @@ No. It is only a check at the time of simulation. Network state can change.
 
 ## What is EIP-7702 delegation?
 
-It is a mechanism where an account can temporarily act through delegated code. Remove Delegation clears that delegation, but it does not change the private key.
+It is a mechanism where an account can temporarily act through delegated code. **Remove delegation** clears that delegation, but it does not change the private key.
 
-Simpler: it is like a program connected to the account. Remove Delegation disconnects it, but if the private key was stolen, the old wallet is still unsafe.
+Simpler: it is like a program connected to the account. Remove delegation disconnects it, but if the private key was stolen, the old wallet is still unsafe.
 
-## What is Permit Rescue?
+## What is Transfer by signature (Permit)? {#what-is-permit-rescue}
 
-It is a flow that uses a token permit signature if the token supports that approval method.
+It is a rescue method that uses a token permit signature if the token supports that approval method. The signature is made on the **Check** step, in your browser.
 
-Not every token supports Permit. If the site shows No Permit or Not checked, or asks you to regenerate permitData, fix that first and do not send blindly.
+Not every token supports Permit. If the site says a token does not accept a signature, or that the check did not get an answer, fix that first and do not send blindly.
 
-## What is DeBank Withdraw?
+## What is Withdraw from protocols (DeBank)? {#what-is-debank-withdraw}
 
-It is a flow that uses DeBank data to find supported assets and prepare withdrawals.
+It is a rescue method that uses what **Find assets** found through DeBank to prepare withdrawals from DeFi protocols.
 
-If DeBank does not see an asset or the site says the flow is unsupported, that asset is not ready for automatic withdrawal through this action.
+If DeBank does not see an asset or the site says a position cannot be rescued, that asset is not ready for automatic withdrawal through this method.
 
 ## What is a native token?
 

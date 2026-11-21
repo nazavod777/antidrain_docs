@@ -42,7 +42,7 @@ Sending a transaction needs the network's native coin for gas. The obvious move 
 ::: danger Gas sent there is gas you lose
 The drainer sees the incoming funds and sweeps them along with everything else. You would simply hand the attacker a little more and still have no gas.
 
-This is exactly why AntiDrain uses a [donor wallet](/en/donor-wallet): gas is paid by a separate clean wallet the attacker has no access to. Fund only the donor, and only with the amount the Fund Donor step shows.
+This is exactly why AntiDrain uses a [gas wallet](/en/donor-wallet): gas is paid by a separate clean wallet the attacker has no access to. Top up only the gas wallet, and only with the amount the last step, **Top up and send**, shows.
 :::
 
 ## Why the Old Wallet Can Never Be Used Again

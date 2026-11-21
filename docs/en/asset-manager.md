@@ -1,13 +1,13 @@
 ---
-title: Donor Asset Withdrawal
-description: How to withdraw leftover funds and manage assets in the donor wallet after rescue.
+title: Gas Wallet Asset Withdrawal
+description: How to withdraw leftover funds and manage assets in the gas wallet after rescue.
 ---
 
-# Donor Asset Withdrawal {#donor-asset-manager}
+# Gas Wallet Asset Withdrawal {#donor-asset-manager}
 
-Donor Asset Withdrawal is the panel on step one that helps you manage the donor wallet's assets.
+Gas Wallet Asset Withdrawal is the panel on step 4, **Gas wallet**, below the gas wallet itself. It helps you manage the gas wallet's own assets.
 
-It is usually used after rescue to withdraw leftover donor funds.
+It is usually used after rescue to withdraw what is left on the gas wallet. **Finish — Manage Gas Wallet Assets**, at the end of a send, brings you to it. The rescued assets are not here: they went to your safe address.
 
 ## What You Can Do
 
@@ -21,8 +21,8 @@ Depending on the network and available assets, you can:
 ## How to Withdraw Native Balance
 
 1. Open the workspace: `https://antidrain.me/workspace`.
-2. Go to Donor Asset Withdrawal on step one.
-3. Enter the recipient.
+2. Go to Gas Wallet Asset Withdrawal on the **Gas wallet** step.
+3. Enter the recipient — usually your safe address.
 4. Click Withdraw.
 5. Check the confirmation.
 6. Confirm sending.
@@ -30,7 +30,7 @@ Depending on the network and available assets, you can:
 ## How to Withdraw ERC-20
 
 1. Make sure the token is shown.
-2. Enter the recipient.
+2. Enter the recipient — usually your safe address.
 3. Check the amount.
 4. Click Withdraw.
 5. Confirm.
@@ -39,25 +39,25 @@ Depending on the network and available assets, you can:
 
 Before withdrawing, check:
 
-- Recipient is not the donor
+- Recipient is not the gas wallet itself
 - Recipient address is correct
 - Selected network is correct
-- Donor has enough gas
+- The gas wallet has enough gas
 - Token is really the token you want to withdraw
 
 ## Why Sending May Be Blocked
 
 | Reason | What to Check |
 | --- | --- |
-| Balance is zero | No assets on the donor to withdraw |
+| Balance is zero | No assets on the gas wallet to withdraw |
 | Recipient is invalid | Enter the correct recipient address |
-| Recipient equals donor | Cannot send to the same address |
+| Recipient equals the gas wallet | Cannot send to the same address |
 | RPC is unavailable | Check your connection and try another RPC |
 | chain ID does not match | Wrong network selected, choose the correct one |
-| Gas is not enough | Insufficient funds on the donor for gas |
+| Gas is not enough | Insufficient funds on the gas wallet for gas |
 | Token is not found | Token contract is not supported |
 
 ## Next
 
-- [Service Fees](/en/service-fees) — whether a fee applies to donor withdrawals.
+- [Service Fees](/en/service-fees) — whether a fee applies to gas wallet withdrawals.
 - [Troubleshooting](/en/troubleshooting) — if the withdraw button is disabled.

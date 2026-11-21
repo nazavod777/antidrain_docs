@@ -29,7 +29,7 @@ The map of the three repositories, and the procedure for a change that touches
 more than one of them, live in **`../AGENTS.md`** in the parent directory. That
 is a separate repository, not part of this checkout; if it is missing, you
 have the repository but not its siblings. What this repository must keep in
-step with the product: the fee figures quoted to users, the action names, the
+step with the product: the fee figures quoted to users, the method names, the
 six workflow step names, and the vendored `tokens.css`. The gate is
 `node ../scripts/check-ecosystem.mjs`.
 
@@ -64,44 +64,69 @@ file names have already changed once: a single combined `workspace.json` became
 one file per locale, and the old path stopped existing. Quote the `.ts` source
 and the next reshuffle costs you nothing.
 
-The six workflow steps, in order (`src/types/workflow/primitives.ts`,
-`src/constants/workflowSteps.ts`):
+The six workflow steps, in order (`WORKFLOW_STEPS` in
+`src/types/workflow/primitives.ts`; the walking order is `WORKFLOW_SCREEN_ORDER`
+in `src/constants/workflowSteps.ts`, with `WORKFLOW_STEP_ORDER` read off it):
 
 | # | EN | RU |
 | --- | --- | --- |
-| 1 | Donor Wallet | Кошелёк донора |
-| 2 | Select Action | Выбор действия |
-| 3 | TX Builder | Конструктор транзакций |
-| 4 | TX Simulator | Симулятор транзакций |
-| 5 | Fund Donor | Пополнение донора |
-| 6 | TX Sender | Отправка сценария |
+| 1 | Compromised wallets | Взломанные кошельки |
+| 2 | What to rescue | Что спасаем |
+| 3 | Where to send | Куда отправить |
+| 4 | Gas wallet | Кошелёк для газа |
+| 5 | Check | Проверка |
+| 6 | Top up and send | Пополнение и отправка |
 
-The four rescue actions — there are exactly four, `ActionType` is a closed
-union (`removeDelegation | customBatch | permitRescue | debankWithdraw`):
+Step 6 is one step on two screens, and the step bar names the phase it is in:
+**Top up** / «Пополнение», then **Send** / «Отправка». A page that walks the
+reader through it may name the two phases; it never counts them as steps 6
+and 7. The panels keep their own titles, which are not step names: the gas
+wallet step's panel is **Gas Wallet** / «Кошелёк для газа», and the top-up
+screen's is **Fund Gas Wallet** / «Пополнение кошелька для газа».
+
+The four rescue methods — there are exactly four, `ActionType` is a closed
+union (`removeDelegation | customBatch | permitRescue | debankWithdraw`). The
+code still calls them actions; the screen calls them methods (**How to rescue**
+/ «Способ спасения»), and so do these pages. They are chosen on step 2:
 
 | EN | RU |
 | --- | --- |
-| Remove Delegation | Удаление делегирования |
-| Custom TX Builder | Конструктор Custom TX |
-| Permit Rescue | Спасение через Permit |
-| DeBank Withdraw | Вывод через DeBank |
+| Remove delegation | Снять делегирование |
+| Transfer assets | Перевести активы |
+| Transfer by signature (Permit) | Перевод по подписи (Permit) |
+| Withdraw from protocols (DeBank) | Вывод из протоколов (DeBank) |
 
-Note the collision and keep it straight: **step 3 is "TX Builder", the action
-is "Custom TX Builder"**. They are different things — step 3 hosts whichever
-panel matches the chosen action. Donor asset sweeping is a fifth flow but not
-an action: "Donor Asset Withdrawal" / "Вывод активов с донора". Retiring the donor
-is a sixth flow and likewise not an action: "Erase donor wallet" / "Стереть
-кошелёк донора" — the same button on two surfaces, the donor step and the send
-controls, opening a confirmation whose second point differs by surface and whose
-third depends on whether the browser keeps pasted keys; everything else about it
-is shared. Replacing the donor is a seventh flow, also not an action: "Replace
-the donor wallet" / "Заменить кошелёк донора" — the confirmation that **Generate
-Wallet** and **Import Wallet** open when this browser may already be holding a
-donor. **It is not an erase, and these pages must never call it one** — but it is
-guarded by the same finality gate as the erase, so a page that describes one as
-warned and the other as instant is wrong about both. Which controls that gate
-covers, and the test that decides it, belong to the product:
-`../antidrain_site/AGENTS.md` §4.
+The three roles a rescue has, and the only names for them:
+
+| EN | RU | What it is |
+| --- | --- | --- |
+| compromised wallet | взломанный кошелёк | a wallet whose key the attacker has; the assets are on it |
+| safe address | безопасный адрес | where the rescued assets go, entered on step 3 |
+| gas wallet | кошелёк для газа | the clean wallet created on step 4 that pays the gas and sends the rescue |
+
+The words "donor", "recipient" (for the safe address), "wallet at risk" and
+"action builder" are retired from the screen, so they are retired here too. The
+code identifiers keep `donor` — that is not a name a reader sees. Every method
+delivers what it moves to the safe address, Permit and DeBank included (they
+used to deliver to the gas wallet). The one thing a rescue still sends to the
+gas wallet is the one the top-up screen names (`fund.nativeSweepToDonor`): the
+network's coin left on a compromised wallet when a **Transfer assets** batch
+runs, after the fee. A page that says the gas wallet receives nothing is wrong.
+
+Withdrawing what is left on the gas wallet is a fifth flow but not a method:
+"Gas Wallet Asset Withdrawal" / «Вывод активов с кошелька для газа». Retiring
+the gas wallet is a sixth flow and likewise not a method: "Erase gas wallet" /
+«Стереть кошелёк для газа» — the same button on two surfaces, the gas wallet
+step and the send controls, opening a confirmation whose second point differs by
+surface and whose third depends on whether the browser keeps pasted keys;
+everything else about it is shared. Replacing the gas wallet is a seventh flow,
+also not a method: "Replace the gas wallet" / «Заменить кошелёк для газа» — the
+confirmation that **Generate Wallet** and **Import Wallet** open when this
+browser may already be holding a gas wallet. **It is not an erase, and these
+pages must never call it one** — but it is guarded by the same finality gate as
+the erase, so a page that describes one as warned and the other as instant is
+wrong about both. Which controls that gate covers, and the test that decides it,
+belong to the product: `../antidrain_site/AGENTS.md` §4.
 
 - One concept, one name, everywhere, in both languages. If you find two names
   for one thing, that is a defect — fix it or report it, do not add a third.

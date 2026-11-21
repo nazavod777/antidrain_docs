@@ -2,8 +2,9 @@
  * The screenshot manifest: what each committed frame showed, recorded so a later run can tell
  * whether the site still renders the same thing without comparing pixels.
  *
- * Pixels are the wrong signal here. Every frame carries the live block number and gas price and a
- * donor address generated per run, so two honest runs never produce the same bytes. What a reader
+ * Pixels are the wrong signal here. The header carries the live block number and gas price, and the
+ * frames of the later steps carry wallets generated per run, so two honest runs never produce the
+ * same bytes. What a reader
  * relies on is narrower and stable: the words on screen, the controls and their order, where they
  * sit, and the handful of styles that change what a control looks like. A fingerprint of exactly
  * that is recorded per frame by `npm run screenshots`, and `npm run screenshots:check` renders the
@@ -24,8 +25,15 @@ import { createHash } from 'node:crypto'
 
 export const MANIFEST_VERSION = 1
 
-/** Values that change between two honest runs. Masked in the DOM before anything is measured. */
-export const LIVE_SELECTORS = ['.net-stats__value']
+/**
+ * Values that change between two honest runs. Masked in the DOM before anything is measured.
+ *
+ * The header's block number and gas price, and the last six characters of the compromised wallet's
+ * address, which is generated per run. The site draws that address in two runs (`ShortAddress.tsx`):
+ * the head starts with `0x` and is masked as text, while the tail is bare hex too short to look like
+ * a key, so it would be recorded as copy and fail the next run's check.
+ */
+export const LIVE_SELECTORS = ['.net-stats__value', '.cw-addr__tail', '.ra-addr__tail']
 
 /** A fixed stand-in for a live value, so its width does not move the elements beside it. */
 export const LIVE_PLACEHOLDER = '0000000'

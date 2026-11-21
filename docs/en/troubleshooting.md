@@ -14,6 +14,7 @@ If you are new, do not fix errors by clicking randomly. Read the error, check ne
 | Network requests fail | [RPC Does Not Work](#rpc-does-not-work) |
 | Network mismatch in wallet | [Chain ID Does Not Match](#chain-id-does-not-match) |
 | Assets list is empty | [DeBank Did Not Load Assets](#debank-did-not-load-assets) |
+| Check cannot prepare the rescue | [Check Cannot Prepare the Rescue](#check-cannot-prepare-the-rescue) |
 | Simulation fails | [Simulation Failed](#simulation-failed) |
 | Plan is outdated | [Transaction Plan Expired](#transaction-plan-expired) |
 | Transaction sent, but no block holds it | [Transaction Is Pending](#transaction-is-pending) |
@@ -30,16 +31,16 @@ Usually a button is disabled because required data is missing.
 
 Check:
 
-- Donor is created
-- Wallet is added
-- Action is selected
-- Recipient is entered
+- Compromised wallets: the key of each wallet is pasted
+- What to rescue: a method is chosen, and what it should move
+- Where to send: the safe address is entered
+- Gas wallet: a gas wallet is created or imported, and its backup is saved
 - Balances finished loading
-- Simulation passed
+- Check: the rescue is prepared and the simulation passed
 
-If there is a tooltip or disabled-button message, read it. It usually tells you exactly what is missing.
+If there is a tooltip or disabled-button message, read it. It usually tells you exactly what is missing. A step in the row of numbered steps across the top that you cannot open yet says *Complete the previous step first*; the **Check** step also stays closed until the gas wallet backup is saved and confirmed, and says so. While a rescue is going out, the fields on the earlier steps are locked and say *A rescue is being sent*.
 
-Two cases after a successful send are not on the list above and no amount of re-entering data will fix them: **Finish — Manage Donor Assets** is greyed out when the network has reorganised your transaction away, and when the network has included the transaction again and something else came of it. **Erase donor wallet** is different again — it is not greyed out at all, but confirming it can refuse, and **Generate Wallet** and **Import Wallet** refuse the same way once a rescue has been sent from this tab. All of them are [Confirmed but Not Permanent](#confirmed-but-not-permanent).
+Two cases after a successful send are not on the list above and no amount of re-entering data will fix them: **Finish — Manage Gas Wallet Assets** is greyed out when the network has reorganised your transaction away, and when the network has included the transaction again and something else came of it. **Erase gas wallet** is different again — it is not greyed out at all, but confirming it can refuse, and **Generate Wallet** and **Import Wallet** refuse the same way once a rescue has been sent from this tab. All of them are [Confirmed but Not Permanent](#confirmed-but-not-permanent).
 
 ## Invalid Private Key
 
@@ -49,7 +50,7 @@ Check that the key:
 - Has the correct length
 - Has no spaces
 - Belongs to the expected wallet
-- Is not the donor private key when the field expects a rescue wallet
+- Is not the gas wallet private key when the field expects a compromised wallet
 
 Do not paste a seed phrase into a private-key field. A private key is one `0x...` string; a seed phrase is a list of words.
 
@@ -69,12 +70,14 @@ RPC must be reachable from the browser. If an RPC blocks browser requests, choos
 
 This means the selected RPC is answering for the wrong network.
 
-For example, you selected Ethereum, but the RPC responds as another chain. Do not continue:
+For example, you selected Ethereum, but the RPC responds as another chain. The header says *The selected RPC either answered with the wrong chain, or did not answer at all.* Do not continue:
 
 1. select the correct network;
 2. choose another RPC;
-3. refresh balance or simulation;
-4. only then build the transaction.
+3. refresh the balance;
+4. go through the steps again.
+
+When the RPC answers for another chain, the site discards the rescue prepared so far and takes you back to step 1, **Compromised wallets**. What you entered on the steps is kept, so you do not type it again: go through the steps in order, and the rescue is prepared again when you reach **Check**.
 
 ## DeBank Did Not Load Assets
 
@@ -84,9 +87,20 @@ Possible reasons:
 - Asset is not indexed
 - Address is empty or wrong
 - DeBank is temporarily unavailable
-- Selected asset is not supported by the current flow
+- Selected asset is not supported by the chosen method
 
 If the asset is in the wallet but DeBank does not show it, this is not always a site bug. DeBank may be delayed or may not support that position.
+
+## Check Cannot Prepare the Rescue
+
+On step 5, **Check**, the site prepares the rescue itself before you can simulate it. When something stops it, the step says why in one sentence — for example *Nothing is selected to rescue.* or *Your rescue could not be prepared. Nothing was sent.* — and offers one button. Nothing has been sent and nothing has been spent at that point.
+
+- **Go to:** and a step name — **Go to: What to rescue**, **Go to: Where to send** or **Go to: Gas wallet** — means the thing to fix was entered on that step. Fix it there and come back to **Check**; the rescue is prepared again by itself.
+- **Try again** means nothing earlier is wrong: an answer from the network is missing or still on its way, or a permit has to be signed again. Press it; if the same sentence comes back, choose another RPC in the header.
+
+If **Check** instead says *This plan can no longer be sent*, the plan on screen was prepared before an update or from entries that have changed since: press **Prepare again**.
+
+Every sentence, and what to do about it, is in [When the Rescue Cannot Be Prepared](/en/simulation-funding-sending#when-the-rescue-cannot-be-prepared) and [When the Plan Can No Longer Be Sent](/en/simulation-funding-sending#when-the-plan-can-no-longer-be-sent).
 
 ## Simulation Failed
 
@@ -102,20 +116,20 @@ Check:
 - Available balance
 - Allowance or permit
 - Nonce
-- Recipient
+- Safe address
 - Contract state
 
-If the error is unclear, do not continue to TX Sender with **Continue Anyway** at the bottom of the card. Try a simpler action or check one asset separately.
+If the error is unclear, do not go on to step 6, **Top up and send**, with **Continue Anyway** at the bottom of the card. Try a simpler method or check one asset separately.
 
 :::
 
 In simple mode, read the failure line for what is known and what to try next. Advanced mode also shows the error returned by the network and any revert data. Sometimes a token gives no reason, so neither mode can tell you why it failed. The notes under the result follow the same rule: simple mode says what was checked; Advanced mode names the methods used.
 
-An older dispatcher may report only `ERC20TransferFailed`: the token's original reason was lost and cannot be recovered from that error. A new rescue uses updated dispatcher code; a donor with an older dispatcher will need a new deployment the next time it is used, with the usual deployment gas cost. This does not mean a transaction has already been sent or a contract deployed for you.
+An older dispatcher may report only `ERC20TransferFailed`: the token's original reason was lost and cannot be recovered from that error. A new rescue uses updated dispatcher code; a gas wallet with an older dispatcher will need a new deployment the next time it is used, with the usual deployment gas cost. This does not mean a transaction has already been sent or a contract deployed for you.
 
 A newer token transfer can return a written reason or an error code. Standard error text and panic codes may be decoded; a custom error code may match names in the site's local reference list, but even one match is only a clue, not proof of the token's reason. A token can also return `false` instead of reverting. If it gives no reason, do not infer one from the balance or the error code. A message about a blocked sender or recipient cannot tell you which address is blocked.
 
-If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer in **TX Builder**, turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
+If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer on **What to rescue** (**Transfer assets**), turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
 
 ## Transaction Plan Expired
 
@@ -123,15 +137,15 @@ The transaction plan is valid only for a limited time. This prevents old gas and
 
 What to do:
 
-1. return to TX Simulator — on Fund Donor and on TX Sender the **Return to simulation and approve again** button beside the message takes you there;
+1. return to **Check** — on the top-up and send screens the **Return to simulation and approve again** button beside the message takes you there;
 2. run simulation again;
-3. approve the new plan;
-4. check Fund Donor again;
-5. continue to TX Sender.
+3. approve the new plan by pressing **Proceed to Fund Gas Wallet**;
+4. check the top-up screen again;
+5. continue to the send screen.
 
 These same steps are the fix whenever the site refuses a plan and tells you to build it again, and an expired plan is only one of the reasons it can give. For what happened to your funds, read the message itself rather than guessing. Where it says nothing was signed and nothing was sent, building the plan again costs you nothing but the time. Where it says *this step* was not signed or not sent, a plan can have more than one step and an earlier one may already have gone through — the transaction log above the message is what lists them, and rebuilding is still the way forward.
 
-There is one exception. When the message says the plan's Permit signatures are expiring, running the simulation again does not help: a new plan cannot outlast the signatures it is built from. Go back to TX Builder, sign again in the Permit Rescue panel and build a new plan — on Fund Donor and on TX Sender the **Return to TX Builder and sign again** button takes you there. [Permit Rescue](/en/rescue-actions#permit-rescue) describes where each of these messages appears.
+There is one exception. When the message says the plan's Permit signatures are expiring, running the simulation again does not help: a new plan cannot outlast the signatures it is built from. On the top-up and send screens, press **Return to Check and sign again**: it takes you back to **Check**, where the rescue is prepared again with new signatures; then simulate and approve it as before. When **Check** itself says the signatures expire too soon, the button there is **Sign again**. [When Permit Signatures Are Expiring](/en/simulation-funding-sending#when-permit-signatures-are-expiring) describes where each of these messages appears, and [Transfer by signature (Permit)](/en/rescue-actions#permit-rescue) describes the method.
 
 ## Transaction Is Pending
 
@@ -142,7 +156,7 @@ If the rescue was sent from this tab, you do not have to work out what to do fro
 In either case, two things hold:
 
 - **Press Check again first.** It costs nothing, it asks the network afresh, and a transaction that has simply arrived ends the whole question on its own.
-- **Do not send the rescue a second time.** A second transaction from the donor is signed for the *next* place in the queue — its [nonce](/en/glossary#nonce) — so it waits behind the first rather than replacing it, and you pay for both. A replacement has to take the same place in the queue, and **Replace with a higher gas price** is the control that builds one.
+- **Do not send the rescue a second time.** A second transaction from the gas wallet is signed for the *next* place in the queue — its [nonce](/en/glossary#nonce) — so it waits behind the first rather than replacing it, and you pay for both. A replacement has to take the same place in the queue, and **Replace with a higher gas price** is the control that prepares one.
 
 ## Confirmed but Not Permanent
 
@@ -152,9 +166,9 @@ Which of the states you are in decides what to do, and they are not the same thi
 
 Three symptoms lead here rather than to [Button Is Disabled](#button-is-disabled):
 
-- **Erase donor wallet** opens its dialog, you confirm, and nothing is erased. See [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld).
-- **Finish — Manage Donor Assets** is greyed out after a successful send. Exactly two answers do that, and both of them say the rescue you were shown did not stand: the network reorganised your transaction out of the blockchain, or it included the transaction again and something else came of it. Under every other answer **Finish — Manage Donor Assets** works — while the transaction is merely not permanent yet, and equally while the site could not establish that it is.
-- **Generate Wallet** or **Import Wallet** opens a dialog about replacing the donor, you confirm, and nothing is replaced. It is the same rule for the same reason — see [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld).
+- **Erase gas wallet** opens its dialog, you confirm, and nothing is erased. See [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld).
+- **Finish — Manage Gas Wallet Assets** is greyed out after a successful send. Exactly two answers do that, and both of them say the rescue you were shown did not stand: the network reorganised your transaction out of the blockchain, or it included the transaction again and something else came of it. Under every other answer **Finish — Manage Gas Wallet Assets** works — while the transaction is merely not permanent yet, and equally while the site could not establish that it is.
+- **Generate Wallet** or **Import Wallet** opens a dialog about replacing the gas wallet, you confirm, and nothing is replaced. It is the same rule for the same reason — see [Why an Irreversible Step Can Be Withheld](/en/donor-wallet#why-an-irreversible-step-can-be-withheld).
 
 All three dialogs quote the same sentence the line does — and for the normal wait, which the line does not show, a sentence of their own — so read which one it is before you settle in to wait. If it says the transaction is not in a block yet and the place in the queue it was signed for is still free for it, there is a button — not in the dialog, but in the line under the send controls: [Sent, Not in a Block Yet, and Replaceable](/en/simulation-funding-sending#sent-not-in-a-block-yet-and-replaceable).
 
@@ -178,7 +192,8 @@ Do not send again until you understand what happened to the first tx hash.
 ## Some Saved Data Was Removed
 
 The workspace shows a box titled **Some Saved Data Was Removed**, with a list of what it was. Each
-line in that list names what to do about it; the same three remedies are spelled out below.
+line in that list names what to do about it; the same three remedies are spelled out below. Once you
+have read it, **Dismiss** closes the box.
 
 This is the site telling you something it had saved could not be read back, so it deleted it. It is
 not an error you can retry, and it is not about the blockchain: your wallets, your funds and any
@@ -186,12 +201,14 @@ transaction already sent are untouched. Only what this browser had written down 
 
 What to do depends on the line in the list:
 
-- **the donor wallet saved in this browser** — generate or import a donor again on the first step.
-  If you exported the backup file, the old donor is still reachable from it and whatever gas is left
-  on that address is still there.
-- **the saved progress of this rescue** — the step that needs a value will ask for it again. Paste
-  the compromised wallet's key once more when the panel asks.
-- **the network you had selected** — pick the network again in the header.
+- **the gas wallet saved in this browser** — if the gas wallet you need is not back yet, generate or
+  import a gas wallet again on the **Gas wallet** step. If you exported the backup file, the old gas
+  wallet is still reachable from it and whatever gas is left on that address is still there.
+- **the saved progress of this rescue, including the panels you had filled in** — the step that
+  needs a value will ask for it again. If that is the compromised wallet's key, paste it once more on
+  the **Compromised wallets** step.
+- **the network you had selected** — if the network you need is not selected yet, pick it again in
+  the header.
 
 The site removes a saved value only after it has established that the value cannot be read at all —
 never because a read merely failed. That distinction is the point of the other notice, **Saved State
@@ -228,7 +245,7 @@ page stayed in this one. Check your connection and press again.*
 The workspace text is downloaded separately for each language, so in the workspace switching needs
 a working internet connection. When that download does not succeed, the site leaves the page in
 the language it can still display rather than clearing a rescue in progress off the screen. This
-is not something you entered wrongly, and it is not about the blockchain: your donor wallet, your
+is not something you entered wrongly, and it is not about the blockchain: your gas wallet, your
 saved progress and any transaction already sent are untouched, and every button and field keeps
 working in the language you are in.
 

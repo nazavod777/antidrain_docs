@@ -1,17 +1,55 @@
 ---
 title: Simulation, Funding, and Sending
-description: Final three steps to validate, fund, and broadcast your prepared rescue transaction.
+description: The last two steps — Check, where the rescue is prepared and simulated, and Top up and send, where the gas wallet is funded and the rescue goes out.
 ---
 
 # Simulation, Funding, and Sending
 
-These steps happen after the transaction is built.
+This page covers the last two steps of the workspace: step 5, **Check**, and step 6, **Top up and send**. Nothing goes to the network before step 6.
 
-## TX Simulator {#simulation}
+## Step 5: Check {#simulation}
 
-Simulation checks whether the transaction can execute. The button that starts it reads **Run Simulation**.
+This step does two things, one after the other. First the site prepares the rescue from what you entered on steps 1–4. Then you simulate it: the site runs the transaction as a trial, without sending it, to see whether it would work.
 
-There is nothing to set up before it runs, and no fields to fill in. The site may use a separate [RPC](/en/glossary#rpc) connection for simulation and try another permitted connection if that check is unavailable. This does not change the RPC used to send your transaction; simulation needs no separate account or settings.
+### How the Rescue Is Prepared
+
+There is no button to build the transaction. As soon as you open **Check**, the site prepares the rescue by itself:
+
+1. it reads from the network what this method needs — for **Remove delegation**, each wallet's transaction count and whether it is delegated; for **Transfer by signature (Permit)**, whether each token accepts a permit. Only addresses go out in those reads, never a key;
+2. for **Transfer by signature (Permit)**, it signs the permits in this browser, with the key of the compromised wallet you pasted on step 1;
+3. it assembles the transaction.
+
+While it works, the step reads *Preparing your rescue: reading the chain and signing permits in this browser…*. When it is done, it reads *Your rescue is prepared*, and the simulation appears in its place.
+
+If you go back and change something on an earlier step, the rescue prepared from the old entries is discarded. The next time you open **Check**, it is prepared again from what you entered now, and you simulate it again.
+
+### When the Rescue Cannot Be Prepared
+
+If something stops the preparation, the step says why in one sentence and offers one button. Nothing has been sent at that point, and nothing has been spent.
+
+**The button tells you where the fix is.** When it reads *Go to:* and the name of a step — **Go to: What to rescue**, **Go to: Where to send** or **Go to: Gas wallet** — the thing to fix was entered on that step. Press it, put it right, and come back to **Check**: the rescue is prepared again by itself. When the button reads **Try again**, nothing earlier is wrong, and pressing it repeats the preparation on this step.
+
+Sentences that send you back to an earlier step include:
+
+- *Nothing is selected to rescue.* — pick what to rescue on **What to rescue**.
+- *None of the selected wallets has a delegation to remove.* — **Remove delegation** has nothing to do for these wallets, so choose another method on **What to rescue**.
+- *A selected token does not support permits. Remove it or choose another method.*
+- *A permit token has no amount yet: its balance was not filled in. Enter the amount in base units.*
+- *The asset search is too old: balances may have changed. Search again.* — press **Find assets** again on **What to rescue**.
+- *The safe address has a warning you have not accepted yet. Read it before anything is sent there.* — read it on **Where to send**.
+- *The gas wallet is one of the compromised wallets. Use a new, clean gas wallet.* — replace it on **Gas wallet**.
+
+Sentences answered with **Try again** include:
+
+- *Whether a wallet is delegated is not known yet.* — a reading is still on its way. Wait a moment, then press **Try again**.
+- *Whether a token supports permits could not be read.* or *The transaction count of the wallets listed below could not be read.* — the network did not answer; the second one lists the wallets under it. If pressing **Try again** brings the same sentence back, choose another [RPC](/en/glossary#rpc) address for this network in the header.
+- *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network or RPC address in the header, then try again.* — do what it says; trying again with the same address will not help.
+- *A permit has expired.* or *A permit could not be signed.* — this step makes the signatures itself, so trying again signs them afresh.
+- *Your rescue could not be prepared. Nothing was sent.* — something went wrong that has no sentence of its own.
+
+### Running the Simulation
+
+Once the rescue is prepared, press **Run Simulation**. There is nothing to set up before it runs, and no fields to fill in. The site may use a separate [RPC](/en/glossary#rpc) connection for simulation and try another permitted connection if that check is unavailable. This does not change the RPC used to send your transaction; simulation needs no separate account or settings.
 
 It can help detect:
 
@@ -22,13 +60,30 @@ It can help detect:
 - Gas issue
 - Unsupported flow
 
+With the header toggle on **Advanced**, this step also shows the gas price fields. Changing one discards the prepared rescue and prepares it again at the new price, so run the simulation again afterwards.
+
+### When the Plan Can No Longer Be Sent
+
+Sometimes **Check** opens on a plan prepared earlier that the site will no longer send, and says so above it: *This plan can no longer be sent: it was prepared before an update, or from entries that have changed since. Prepare it again from what you entered now, or start over.* You can still look at it and simulate it, but nothing will be sent from it.
+
+- **Prepare again** discards that plan and prepares a new one from what you entered now. Your entries and the gas wallet stay; simulate the new plan as usual.
+- **Start over** discards the plan and everything you entered about the compromised wallets, what to rescue and where to send it. It asks first, in a window titled **Start the rescue over?**: the compromised wallets' keys you pasted are removed from this tab, so you will paste them again on step 1, and the gas wallet and its backup stay. **Keep this plan** closes the window and changes nothing.
+
+On the top-up and send screens, the same plan carries a box titled **This Plan Can No Longer Be Sent**. Its **Prepare again** button takes you back to **Check**, where the plan is prepared again.
+
+### When Permit Signatures Are Expiring
+
+A **Transfer by signature (Permit)** rescue carries signatures that expire. If too little time is left to top up the gas wallet and send the rescue before they do, **Check** says so: *The Permit signatures in this plan expire too soon to fund the gas wallet and send the rescue before they do. Sign them again: the rescue is prepared again from your draft with new signatures, and you simulate and approve it as before.* Press **Sign again**. Until you do, **Run Simulation** is not available.
+
+The same can happen after you have moved on. Then the top-up or send screen says *The Permit signatures this plan relies on expire too soon to fund the gas wallet and send it. Planning again will not help: go back to the Check step, sign the permits again and approve the new plan.* — or, on the send screen, that they have expired or are about to — and offers **Return to Check and sign again**. It takes you back to **Check**, where the rescue is prepared again with new signatures. Running the simulation again does not help here: a signature cannot be extended, only made again.
+
 ## If Simulation Succeeds
 
 If simulation succeeds:
 
 1. Check the summary.
-2. Make sure the action looks expected.
-3. Press **Proceed to Fund Donor**.
+2. Make sure the rescue looks as you expect.
+3. Press **Proceed to Fund Gas Wallet**.
 
 A rescue is sometimes sent as two transactions rather than one. The site calls those two the *steps* of the rescue, and a successful result does not always mean it measured both. When it did not, it says so underneath the result: *Both steps were not checked together. The first was estimated on its own; the second was calculated rather than measured, so the real cost can differ — and nothing measures it before sending either.*
 
@@ -47,16 +102,16 @@ Go by the sentence if the two look the same colour to you. A high-contrast mode 
 
 ### When the Check Did Not Finish
 
-The check did not run to an answer. The site could not reach the network it checks through, or what came back was not something it could use, or the request never went out — or the plan you built produced no transaction to check in the first place. Whichever it was, nothing was established about your transaction: not that it would work, and not that it would fail.
+The check did not run to an answer. The site could not reach the network it checks through, or what came back was not something it could use, or the request never went out — or the plan that was prepared produced no transaction to check in the first place. Whichever it was, nothing was established about your transaction: not that it would work, and not that it would fail.
 
 **The card's own sentence says which of those it was, and that is what decides your next move.** There are four of them, and they do not ask for the same thing:
 
 - *The network did not answer the check.* Nothing came back at all. The connection is the thing to work on, and the rest of this section is about doing that.
-- *The check did not come back with a usable answer.* Something did come back, and it could not be used. A different connection does not mend this one, and what is wrong may well be in the transaction — so the sentence sends you to the **TX Builder** to look it over **and** to check again afterwards. Advanced mode shows what actually came back.
-- *There was no transaction to check: this plan produced none.* This is the one case where checking again cannot help, because there was never anything to run. Go back to the **TX Builder** and look at what is selected.
+- *The check did not come back with a usable answer.* Something did come back, and it could not be used. A different connection does not mend this one, and what is wrong may well be in the transaction — so the sentence asks you to review the transaction **and** to check again afterwards. What goes into the transaction is what you entered on **What to rescue**, **Where to send** and **Gas wallet**. Advanced mode shows what actually came back.
+- *There was no transaction to check: this plan produced none.* This is the one case where checking again cannot help, because there was never anything to run. The sentence sends you back to **What to rescue**: look at what is selected there.
 - *The check could not be completed.* Nothing beyond that is known. Press **Check Again**, and advanced mode shows the technical details.
 
-**Press Check Again first**, unless the sentence says there was no transaction to check. The button sits inside the simulator's card, under its text. It costs nothing, sends nothing to the blockchain, spends no gas, and runs exactly the check that did not finish. A check that did not get through once very often does on the next try, so this is the first move rather than the last resort. While it runs, the card disappears and the **Run Simulation** button above shows that a check is in progress; the answer comes back in the same place. (The send step, described much further down this page, has a **Check again** of its own. That is a different button asking a different question — about a transaction that has already gone out.)
+**Press Check Again first**, unless the sentence says there was no transaction to check. The button sits inside the simulation card, under its text. It costs nothing, sends nothing to the blockchain, spends no gas, and runs exactly the check that did not finish. A check that did not get through once very often does on the next try, so this is the first move rather than the last resort. While it runs, the card disappears and the **Run Simulation** button above shows that a check is in progress; the answer comes back in the same place. (The send step, described much further down this page, has a **Check again** of its own. That is a different button asking a different question — about a transaction that has already gone out.)
 
 If there is no **Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
 
@@ -88,64 +143,68 @@ Check:
 
 - Selected network
 - RPC
-- Donor address
-- Recipient address
+- Gas wallet address
+- Safe address
 - Balances
 - Private keys entered
-- Whether the selected action is supported
+- Whether the chosen method supports these assets
 
 The button at the bottom of this card — **Continue Anyway** — is only for someone who understands the error.
 
 :::
 
-**What you change, you change back at the TX Builder step.** It is step 3, and the row of numbered steps across the top of the page takes you there — on a phone that row shows only the numbers, so look for the 3. Put right whatever the list above points at, then simulate again from there.
+**What you change, you change on the step where you entered it.** What to rescue and the method are on step 2, the safe address on step 3, the gas wallet on step 4; the network and the RPC are in the header. The row of numbered steps across the top of the page takes you to each — on a phone that row shows only the numbers, so look for the number. When you come back to **Check**, the rescue is prepared again from what you entered now; then run the simulation again.
 
 **Continue Anyway** is built like **Continue Without the Check** on the other card and means something else. It needs the header toggle on **Advanced** in the same way, and it has a tick box of its own — but that tick box says something stronger: *I understand this transaction was not verified by simulation and may fail or spend funds unexpectedly.* What differs is what you accept by pressing it: here, a risk somebody measured; there, the absence of a measurement. This is the one to be slow about.
 
-## Fund Donor
+## Step 6: Top Up and Send
 
-The Fund Donor step shows how much funding is required.
+Step 6 is one step on two screens, and the step bar names the one you are on: **Top up**, then **Send**. You reach it from **Check** by pressing **Proceed to Fund Gas Wallet**.
 
-The donor usually needs funds for:
+### Top Up {#fund-donor}
+
+The **Fund Gas Wallet** panel shows how much the gas wallet needs before the rescue can be sent.
+
+The gas wallet usually needs funds for:
 
 - **Estimated Gas Cost**
-- **Native Value to Send**, if the flow sends native currency
+- **Native Value to Send**, if the rescue sends native currency
 - **Native Service Fee**, if there is one
 - A buffer for gas price changes
 
-The panel adds these up as **Total to Fund**.
+The panel adds these up as **Total to Fund**. Send that amount of the network's coin to the gas wallet address the panel shows, press **Refresh balance**, and once the balance is enough, press **Proceed to Send**.
 
 Use the figure this plan shows you. The estimate is worked out for the route this particular rescue takes, so the same wallet and the same token can need a different amount on another run — an amount you remember from last time is not a substitute for the one on screen.
 
-The same panel can also list **Token Service Fee**, and that one is not part of the total. It is a percentage of what the rescue moves, taken out of the rescued assets when the transaction runs rather than out of the donor's balance — and some of its rows carry an extra line saying the fee may not be charged at all. [Service Fees](/en/service-fees#when-a-fee-row-says-it-may-not-apply) explains both.
+The same panel can also list **Token Service Fee**, and that one is not part of the total. It is a percentage of what the rescue moves, taken out of the rescued assets when the transaction runs rather than out of the gas wallet's balance — and some of its rows carry an extra line saying the fee may not be charged at all. [Service Fees](/en/service-fees#when-a-fee-row-says-it-may-not-apply) explains both.
 
-Read that percentage as the most that transfer will be charged. Less can be collected, for reasons the site cannot see beforehand, and the amounts beside it — including the **Calculated recipient share** — are worked out from the rate rather than measured. They do not include what the token itself charges for a transfer, so what reaches your recipient can be lower than the figure on screen. [Service Fees](/en/service-fees#1-token-rescue-fee) works through why.
+Read that percentage as the most that transfer will be charged. Less can be collected, for reasons the site cannot see beforehand, and the amounts beside it — including the **Calculated recipient share**, which is what is meant for your safe address — are worked out from the rate rather than measured. They do not include what the token itself charges for a transfer, so what reaches your safe address can be lower than the figure on screen. [Service Fees](/en/service-fees#1-token-rescue-fee) works through why.
 
-## TX Sender {#send}
+### Send {#send}
 
-The TX Sender step broadcasts the transaction.
+The **Send** screen broadcasts the rescue.
 
 Before pressing **Send Transaction**, check:
 
 - Network
-- Transaction type
-- Donor address
-- Recipient address
-- Expected action
+- Rescue method
+- Gas wallet address
+- Safe address
+- What the rescue will move
 - Gas/funding summary
 - Simulation result
 
 After sending, wait for the tx hash and final status.
 
-Once the transaction is confirmed, the send controls also offer **Erase donor wallet**, which retires the donor and reloads the page — see [How to Erase the Donor Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described next.
+Once the transaction is confirmed, the send controls also offer **Erase gas wallet**, which retires the gas wallet and reloads the page — see [How to Erase the Gas Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described next.
 
 ## After Sending: Is the Transaction Permanent?
 
 A confirmed transaction is not automatically a finished rescue. For a short while a network can still reshuffle its most recent blocks, and a transaction whose block gets reshuffled away stops having happened at all.
 
-So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. An answer that needs something from you appears in a line below the buttons; the ordinary wait for the block to become permanent does not, and the text above **Erase keys from this browser** says where that wait stands instead. The answer decides whether four things are allowed: **Finish — Manage Donor Assets**, replacing the donor wallet, erasing it, and erasing the whole rescue session from this browser.
+So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. An answer that needs something from you appears in a line below the buttons; the ordinary wait for the block to become permanent does not, and the text above **Erase keys from this browser** says where that wait stands instead. The answer decides whether four things are allowed: **Finish — Manage Gas Wallet Assets**, replacing the gas wallet, erasing it, and erasing the whole rescue session from this browser.
 
-The last three are the ones that leave the donor's private key unrecoverable, so this page speaks of them together — **the three that discard the donor**. Replacing counts because **Generate Wallet** and **Import Wallet** write the new donor over the stored one; see [How to Replace the Donor Wallet](/en/donor-wallet#how-to-replace-the-donor-wallet).
+The last three are the ones that leave the gas wallet's private key unrecoverable, so this page speaks of them together — **the three that discard the gas wallet**. Replacing counts because **Generate Wallet** and **Import Wallet** write the new gas wallet over the stored one; see [How to Replace the Gas Wallet](/en/donor-wallet#how-to-replace-the-donor-wallet).
 
 One more thing waits for the same answer, and it has nothing to do with finishing the rescue: the optional share card, covered in [Sharing the Rescue](#sharing-the-rescue).
 
@@ -154,13 +213,13 @@ Two things to know about the check itself:
 - **It runs on its own, and keeps asking while the answer is to wait.** While the transaction is not yet permanent, the site checks again by itself every so often, quietly — nothing on the page changes until the answer does. It stops once the answer is final; for as long as this step stays open and the answer is to wait, it keeps asking, with no time limit. Every other answer stays as it is until you press **Check again** beside it, and pressing it also starts the automatic checks over. Changing the network or the RPC starts a fresh check on its own.
 - **It only reads.** It does not send anything, costs no gas, and cannot undo the transaction. If your rescue was sent as more than one transaction, every one of them is checked and the line reports the worst answer, which may not be about the last tx hash you saw.
 
-**Which buttons you have depends on two things: how the send step itself ended, and what this line answers.** Usually the send step is what decides and the line only holds something back. So where an answer below says **Finish — Manage Donor Assets** works, or says anything about the success card — the card the send step shows when the transaction went through — it is describing a send that reported success, which is the ordinary way to arrive here.
+**Which buttons you have depends on two things: how the send step itself ended, and what this line answers.** Usually the send step is what decides and the line only holds something back. So where an answer below says **Finish — Manage Gas Wallet Assets** works, or says anything about the success card — the card the send step shows when the transaction went through — it is describing a send that reported success, which is the ordinary way to arrive here.
 
-A send that ended in an **error** gets a line too, because the check reads back everything this rescue has already sent rather than only the last attempt. There you see the error instead of the success card, **Retry — Back to TX Builder** is offered and **Finish — Manage Donor Assets** is not, whatever the line says. The three that discard the donor are held back either way.
+A send that ended in an **error** gets a line too, because the check reads back everything this rescue has already sent rather than only the last attempt. There you see the error instead of the success card, **Retry — Back to Check** is offered and **Finish — Manage Gas Wallet Assets** is not, whatever the line says. The three that discard the gas wallet are held back either way.
 
 That is the ordinary shape of it, and the answers below take it as read. One of them is the error case and nothing else: [Sent, Not in a Block Yet, and Replaceable](#sent-not-in-a-block-yet-and-replaceable) is almost always reached by a send that ended in an error, so there Retry without Finish is the ordinary case rather than a sign that something extra went wrong. The rare exception is described in that section.
 
-Two of them are the exception, and they are the only two: [The Network Reorganised and the Rescue Did Not Happen](#the-network-reorganised-and-the-rescue-did-not-happen) and [The Network Included the Transaction Again and Something Else Came of It](#the-network-included-the-transaction-again-and-something-else-came-of-it). Those two refute what the send step recorded, so there the line does more than hold a button back: after a send that reported success, **Finish — Manage Donor Assets** is blocked and **Retry — Back to TX Builder** is offered anyway. No other answer overrules the send step like that — the rest can only take something away.
+Two of them are the exception, and they are the only two: [The Network Reorganised and the Rescue Did Not Happen](#the-network-reorganised-and-the-rescue-did-not-happen) and [The Network Included the Transaction Again and Something Else Came of It](#the-network-included-the-transaction-again-and-something-else-came-of-it). Those two refute what the send step recorded, so there the line does more than hold a button back: after a send that reported success, **Finish — Manage Gas Wallet Assets** is blocked and **Retry — Back to Check** is offered anyway. No other answer overrules the send step like that — the rest can only take something away.
 
 One more thing about the buttons themselves: **a button the page has held back tells you why.** Put the mouse on it, tap it, or move to it with the **Tab** key — a held-back button still takes its turn in the tab order, and tapping one opens its reason instead of doing nothing — and the reason appears beside it. **Esc** closes the reason again, and so does moving on to anything else. The answers below quote those reasons without repeating how to reach them.
 
@@ -176,19 +235,19 @@ Nothing to do. Wait for it to finish.
 
 Nothing at all: the line is blank, and there is no **Check again** button.
 
-The line is empty in two of the answers, and both are good news: the transaction is [permanent](/en/glossary#permanent-transaction), or it is on its way there and nothing is needed from you — see the next section. The text above **Erase keys from this browser** tells them apart. Once it says *The rescue transaction went through, and the network has confirmed it is permanent.*, the rescue is as finished as anything on a blockchain gets, and the donor wallet can now be erased.
+The line is empty in two of the answers, and both are good news: the transaction is [permanent](/en/glossary#permanent-transaction), or it is on its way there and nothing is needed from you — see the next section. The text above **Erase keys from this browser** tells them apart. Once it says *The rescue transaction went through, and the network has confirmed it is permanent.*, the rescue is as finished as anything on a blockchain gets, and the gas wallet can now be erased.
 
 ### Not Yet Permanent — Nothing to Do but Wait {#not-yet-permanent-wait-and-check-again}
 
 The line under the buttons stays empty. The text above **Erase keys from this browser** ends *…and erasing them waits until the network confirms the rescue is permanent.*
 
-If you press one of the three that discard the donor anyway, its dialog refuses and says why: *The transaction is on the blockchain but not yet permanent. For a while a network can still reshuffle its most recent blocks — anywhere from a few seconds to about half an hour, depending on the network — and until that settles the rescue could be undone. Wait, then check again.*
+If you press one of the three that discard the gas wallet anyway, its dialog refuses and says why: *The transaction is on the blockchain but not yet permanent. For a while a network can still reshuffle its most recent blocks — anywhere from a few seconds to about half an hour, depending on the network — and until that settles the rescue could be undone. Wait, then check again.*
 
 On a network where the site knows how long this usually takes, the dialog adds that too — for example *On this network that usually takes about 20 minutes from when the transaction was sent.*
 
-Your transaction is on the blockchain and everything is going the way it should. **Finish — Manage Donor Assets** works normally, so you can go on and withdraw the donor's leftovers. The only things being held back are the three that discard the donor: replacing the donor wallet, erasing it, and erasing the whole rescue session.
+Your transaction is on the blockchain and everything is going the way it should. **Finish — Manage Gas Wallet Assets** works normally, so you can go on and withdraw what is left on the gas wallet. The only things being held back are the three that discard the gas wallet: replacing the gas wallet, erasing it, and erasing the whole rescue session.
 
-You do not have to press anything: the site checks again by itself, and once the transaction is permanent the text above **Erase keys from this browser** changes to say so. You do not have to sit and watch it either: this state holds back only the three that discard the donor, so if you are not erasing or replacing anything, press **Finish — Manage Donor Assets** and carry on.
+You do not have to press anything: the site checks again by itself, and once the transaction is permanent the text above **Erase keys from this browser** changes to say so. You do not have to sit and watch it either: this state holds back only the three that discard the gas wallet, so if you are not erasing or replacing anything, press **Finish — Manage Gas Wallet Assets** and carry on.
 
 ::: tip This Is Normal, Not an Error
 
@@ -206,9 +265,9 @@ What it means:
 
 - **The transaction is on the blockchain.** That much is settled rather than hoped for. Nothing here says your rescue went wrong, and nothing here is a reason to send it again.
 - **The success card stays.** Nothing has refuted it, and a number the page could not read is not news.
-- **Finish — Manage Donor Assets works.** You can go on and withdraw the donor's leftovers, exactly as in [Not Yet Permanent — Nothing to Do but Wait](#not-yet-permanent-wait-and-check-again) above.
-- **The three that discard the donor are held back.** Replacing the donor wallet, erasing it and erasing the whole rescue session each ask for proof that the rescue can no longer be undone — and that proof is the one thing missing.
-- **Retry — Back to TX Builder is not offered**, because nothing has been refuted. Sending the rescue a second time would spend gas on a transaction that is already in a block.
+- **Finish — Manage Gas Wallet Assets works.** You can go on and withdraw what is left on the gas wallet, exactly as in [Not Yet Permanent — Nothing to Do but Wait](#not-yet-permanent-wait-and-check-again) above.
+- **The three that discard the gas wallet are held back.** Replacing the gas wallet, erasing it and erasing the whole rescue session each ask for proof that the rescue can no longer be undone — and that proof is the one thing missing.
+- **Retry — Back to Check is not offered**, because nothing has been refuted. Sending the rescue a second time would spend gas on a transaction that is already in a block.
 
 Wait a moment, then press **Check again**. Ordinarily the blocks on top of yours only pile up, so a check that could not read the count this time may read it the next — and the waiting itself costs you nothing. The one thing that takes blocks back is a reorganisation, and it does not leave you reading this sentence: it has answers of its own, starting with [The Network Reorganised and the Rescue Did Not Happen](#the-network-reorganised-and-the-rescue-did-not-happen).
 
@@ -238,9 +297,9 @@ something else has already taken that place in the queue — and then waiting re
 advice.
 
 This sentence usually comes from a send that ended in an error, the same as the one below it — a
-broadcast that nothing came back to confirm is what produces both — so **Finish — Manage Donor
-Assets** is usually not available here either. It can also reach a send that succeeded, and then it
-works. None of the three that discard the donor works in either case, for the same reason as above:
+broadcast that nothing came back to confirm is what produces both — so **Finish — Manage Gas
+Wallet Assets** is usually not available here either. It can also reach a send that succeeded, and then it
+works. None of the three that discard the gas wallet works in either case, for the same reason as above:
 the site treats only a proven block as a yes.
 
 ### Sent, Not in a Block Yet, and Replaceable
@@ -250,18 +309,18 @@ The line reads *The transaction has been sent and is not in a block yet, and the
 This answer almost always arrives with the send step reporting an **error**, and it is the one place on
 this page where that is the ordinary case rather than the exception. The send failed because nothing
 came back to confirm it — the transaction is out there all the same, which is what the line is
-telling you. So **Retry — Back to TX Builder** is already offered above, and **Finish — Manage Donor
+telling you. So **Retry — Back to Check** is already offered above, and **Finish — Manage Gas Wallet
 Assets** is not, exactly as after any failed send.
 
 Beside **Check again** there is then a second button: **Replace with a higher gas price**. It is the
 only answer on this page that comes with a button of its own, and what it adds is not a way out that
 Retry does not already give you — it goes to the same place. What it adds is the *name*: it says what
-rebuilding will do with your money here, which is to outbid the transaction already waiting rather
-than to start a second one.
+preparing the rescue again will do with your money here, which is to outbid the transaction already
+waiting rather than to start a second one.
 
-Rarely, the same line appears while the send step reports **success**. Then **Retry — Back to TX
-Builder** stays greyed out, **Finish — Manage Donor Assets** works, and **Replace with a higher gas
-price** is the only way to rebuild — it goes where Retry would have gone.
+Rarely, the same line appears while the send step reports **success**. Then **Retry — Back to Check**
+stays greyed out, **Finish — Manage Gas Wallet Assets** works, and **Replace with a higher gas price**
+is the only way to prepare the rescue again — it goes where Retry would have gone.
 
 Read the two buttons in the order they sit in, because that order is the advice:
 
@@ -270,39 +329,42 @@ Read the two buttons in the order they sit in, because that order is the advice:
 2. **Replace with a higher gas price** if nothing changes. This one costs gas, so it is worth doing
    only after the check has said the place in the queue is still free.
 
-The button takes you back to the **TX Builder** step — the same place **Retry — Back to TX Builder**
-goes — where the gas price is raised. From there you walk the same three steps as the first time:
-simulate, check the funding, send. Nothing new goes to the network until that last step, and three
-things are true of the plan you build on the way:
+The button takes you back to the **Check** step — the same place **Retry — Back to Check** goes —
+where the rescue is prepared again at a higher gas price. From there you go the same way as the
+first time: simulate, top up the gas wallet if it asks for more, send. Nothing new goes to the network
+until that last part, and three things are true of the plan prepared on the way:
 
 - **The replacement is signed for the waiting transaction's own place in the queue**, not for the
   next one. That is what makes it a replacement instead of a second transaction: only one of the two
   can ever take effect, so you are not paying twice and you are not queueing behind your own send.
   The place in the queue is what a [nonce](/en/glossary#nonce) is.
-- **In simple mode you do not have to work the new price out.** The builder chooses the replacement
-  gas price itself and states it above the build controls, with the figure filled in: *An earlier
-  attempt from the donor wallet is still waiting at this place in the queue. To replace it, this
-  transaction pays … gwei for gas.* Nothing is asked of you and there is no field to type into. Read
-  that number as the most your replacement can pay rather than as what the network is demanding — it
-  is the ceiling the transaction carries, and the demand is a separate figure that moves with every
-  block. Until the live gas quote arrives there is no price to state, so **Build Transaction** waits
-  and says it is waiting for the quote that sets the replacement price; that clears on its own. Then
-  it is build, simulate, check the funding, send.
-- **If you set the price by hand, the builder is where a too-low one is refused.** With the header
-  toggle on **Advanced**, the fee fields name the minimum before you type anything — a line reading
-  **Minimum to replace**, with the figure in gwei — and a smaller number is turned down on the spot.
-  The field says an earlier attempt is still waiting at this place in the queue and names the figure
-  you have to reach, and **Build Transaction** stays disabled, telling you to fix the invalid gas
-  settings before building the transaction, until you raise the number. Nothing is built, so nothing
-  is signed and nothing reaches the simulator.
+- **In simple mode you do not have to work the new price out.** The **Check** step chooses the
+  replacement gas price itself and states it, with the figure filled in: *An earlier attempt from
+  the gas wallet is still waiting at this place in the queue. To replace it, this transaction pays …
+  gwei for gas.* Nothing is asked of you and there is no field to type into. Read that number as the
+  most your replacement can pay rather than as what the network is demanding — it is the ceiling the
+  transaction carries, and the demand is a separate figure that moves with every block. Until the
+  live gas quote arrives there is no price to state, so the step does not prepare the rescue yet and
+  says *Waiting for the live gas quote: it sets the price that replaces the earlier attempt.*; that
+  clears on its own. If the gas wallet cannot pay that price, the step says *The gas wallet cannot
+  cover this price. Lower it, or top the gas wallet up and try again.* — in simple mode there is no
+  price to lower, so top the gas wallet up.
+- **If you set the price by hand, the Check step is where a too-low one is refused.** With the
+  header toggle on **Advanced**, the fee fields on that step name the minimum before you type
+  anything — a line reading **Minimum to replace**, with the figure in gwei — and a smaller number is
+  turned down on the spot. The field says an earlier attempt is still waiting at this place in the
+  queue and names the figure you have to reach, and the rescue is not prepared until you raise the
+  number. Nothing is prepared, so nothing is signed and nothing reaches the simulation.
 
-The simulator can refuse the plan too, for either of two reasons. The minimum is recomputed from the
-network, so it can rise between the moment the plan is built and the moment you press **Proceed to
-Fund Donor**. And the builder can only hold you to a minimum it managed to read in the first place —
-when the network would not tell it, the builder lets the plan through and the simulator is where it
-is caught instead. Either way the refusal names the lowest the site will now accept in gwei. Nothing
-has gone to the network at that point either, so it costs you nothing but the time it took to read —
-go back to **TX Builder**, raise the price above what it named, and simulate again.
+The simulation can refuse the plan too, when you press **Proceed to Fund Gas Wallet**, for either of
+two reasons. The minimum is recomputed from the network, so it can rise between the moment the plan
+is prepared and that press. And the **Check** step can only hold you to a minimum it managed to read
+in the first place — when the network would not tell it, the plan goes through to the simulation and
+is caught there instead. Either way the refusal names the lowest the site will now accept in gwei.
+Nothing has gone to the network at that point either, so it costs you nothing but the time it took to
+read. With **Advanced** on, raise the price above what it named in the fee fields on the same step,
+and simulate again. In simple mode there is no field: once the step has raised its own price, it
+discards the plan and prepares it again at the new price — then simulate again.
 
 ::: warning It Is Offered, Not Promised
 
@@ -322,11 +384,11 @@ Two things this state is not:
   whether there is an action. If your line has no **Replace with a higher gas price** button, the
   replacement cannot be aimed from here, and the section above is yours.
 
-**Finish — Manage Donor Assets** does not work in this state, and here that is because the send
-failed rather than because of anything the line says. None of the three that discard the donor works
+**Finish — Manage Gas Wallet Assets** does not work in this state, and here that is because the send
+failed rather than because of anything the line says. None of the three that discard the gas wallet works
 either, for the reason it does not in the state above: a transaction that is not yet in a block is
 not a proven one. If you met this sentence inside a confirmation dialog rather than in the line —
-erasing the donor, erasing the session, or replacing the donor — the button is not in the dialog.
+erasing the gas wallet, erasing the session, or replacing the gas wallet — the button is not in the dialog.
 Close the dialog with its keep button, and both **Check again** and **Replace with a higher gas
 price** are waiting in the line under the send controls.
 
@@ -338,9 +400,9 @@ This one is about the page, not about your transaction. The check asks whichever
 
 It is also the one answer where waiting is the thing that will not help. The states above are waiting on the network to do something; here nothing was asked at all, so there is nothing for time to change, and **Check again** with another network selected gives the same answer for as long as you keep pressing it.
 
-There is one fix, and one control does it: set the network selector back to the network you sent on. Switching starts a fresh check by itself, so the line answers again without you pressing anything. If you no longer remember which network that was, set the header toggle to **Advanced**: the same sentence then ends with a technical line giving the [chain ID](/en/glossary#chain-id) the transaction went to and the one this page is set to now. If you met this sentence inside a confirmation dialog rather than in the line — erasing the donor, erasing the session, or replacing the donor — the fix is the same one: close the dialog, switch the selector back, then press the button again.
+There is one fix, and one control does it: set the network selector back to the network you sent on. Switching starts a fresh check by itself, so the line answers again without you pressing anything. If you no longer remember which network that was, set the header toggle to **Advanced**: the same sentence then ends with a technical line giving the [chain ID](/en/glossary#chain-id) the transaction went to and the one this page is set to now. If you met this sentence inside a confirmation dialog rather than in the line — erasing the gas wallet, erasing the session, or replacing the gas wallet — the fix is the same one: close the dialog, switch the selector back, then press the button again.
 
-**Finish — Manage Donor Assets** works in this state. None of the three that discard the donor does: a question nobody asked is never treated as a yes.
+**Finish — Manage Gas Wallet Assets** works in this state. None of the three that discard the gas wallet does: a question nobody asked is never treated as a yes.
 
 ### The Source for That Network Would Not Say Which Network It Is
 
@@ -357,7 +419,7 @@ What to do:
 1. Press **Check again**. A single refusal here is ordinary.
 2. If it keeps happening, set a different [RPC](/en/glossary#rpc) address for that network in the network selector at the top of the page. That is the fix that works here.
 
-**Finish — Manage Donor Assets** works in this state. None of the three that discard the donor does: an answer the site could not get never counts as a yes.
+**Finish — Manage Gas Wallet Assets** works in this state. None of the three that discard the gas wallet does: an answer the site could not get never counts as a yes.
 
 ### The Page Could Not Read Back What This Rescue Has Sent
 
@@ -374,7 +436,7 @@ What to do:
 
 What will not help either way is a different [RPC](/en/glossary#rpc) or a different network. No endpoint was contacted about this, so neither selector has anything to change.
 
-**Finish — Manage Donor Assets** works in this state. None of the three that discard the donor does, for the same reason as everywhere else on this page: an answer the site could not get is never treated as a yes. If you met this sentence inside a confirmation dialog rather than in the line — erasing the donor, erasing the session, or replacing the donor — it means the same thing there, and every press of confirm asks again.
+**Finish — Manage Gas Wallet Assets** works in this state. None of the three that discard the gas wallet does, for the same reason as everywhere else on this page: an answer the site could not get is never treated as a yes. If you met this sentence inside a confirmation dialog rather than in the line — erasing the gas wallet, erasing the session, or replacing the gas wallet — it means the same thing there, and every press of confirm asks again.
 
 ### The Check Could Not Be Completed
 
@@ -392,7 +454,7 @@ The network selector is not on that list, and it used to be. A transaction sent 
 
 This sentence is now only about the network in the other direction as well. It used to be shown when the site could not read back its own list of what this rescue has sent — an obstacle inside this browser, where checking your internet connection was never going to help. That case has [its own answer](#the-page-could-not-read-back-what-this-rescue-has-sent) above, so reading this sentence means a lookup really was made and the network did not answer it.
 
-**Finish — Manage Donor Assets** works in this state as well. None of the three that discard the donor does: an answer the site could not get is never treated as a yes.
+**Finish — Manage Gas Wallet Assets** works in this state as well. None of the three that discard the gas wallet does: an answer the site could not get is never treated as a yes.
 
 ### When the Check Keeps Refusing
 
@@ -427,23 +489,23 @@ same refusal:
 
 Ethereum and BNB Chain are the only two where the site is willing to count blocks instead when the
 tag is unavailable. On the rest, an endpoint
-that never answers this question means the three that discard the donor can be refused for as long
+that never answers this question means the three that discard the gas wallet can be refused for as long
 as you keep asking. None of the three can be overridden, and that is deliberate: the rescue you could lose by
-discarding the donor early cannot be recovered, and discarding it can always be done later.
+discarding the gas wallet early cannot be recovered, and discarding it can always be done later.
 
 What you have in that state:
 
-- **none of this reaches anything except those three.** **Finish — Manage Donor Assets**, the
+- **none of this reaches anything except those three.** **Finish — Manage Gas Wallet Assets**, the
   transaction log, the tx hash it gave you and your rescued funds are all unaffected;
 - **an [explorer](/en/glossary#explorer) answers the question the site could not** — you can see for
   yourself that your transaction is where you left it;
 - **if what you wanted erased is the private key you pasted in**, and this is not your own computer,
   remove it outside the site rather than waiting for the check: close the tab — keys the page held in
-  memory go with it — and clear this site's data in your browser, which takes the donor with it. Next
+  memory go with it — and clear this site's data in your browser, which takes the gas wallet with it. Next
   time, run the rescue in a private window, where nothing survives closing it. None of that is a way
   around the check: the check exists to stop the *site* from destroying a key the network may still
   need, and it has no opinion about what you delete yourself;
-- **keep the backup file you exported.** It is what makes a donor left in place something you can
+- **keep the backup file you exported.** It is what makes a gas wallet left in place something you can
   walk away from.
 
 
@@ -461,25 +523,25 @@ There is one thing to do:
 
 You do not need to wait a minute first, and you do not need to look at your connection — the site is not asking you to fix anything. It is telling you that the thing it was measuring was still moving, and by the time you read the sentence it has usually stopped. If a send in this tab is still running, it may take another try or two before the check and the send stop overlapping.
 
-**Finish — Manage Donor Assets** works in this state as well. None of the three that discard the donor does, for the same reason as everywhere else on this page: an answer the site does not stand behind is never treated as a yes.
+**Finish — Manage Gas Wallet Assets** works in this state as well. None of the three that discard the gas wallet does, for the same reason as everywhere else on this page: an answer the site does not stand behind is never treated as a yes.
 
 
 ### The Network Reorganised and the Rescue Did Not Happen
 
-The line reads *The network reorganised and this transaction is no longer part of the blockchain, so the rescue did not take effect. Nothing has been erased: the donor wallet is still here, so run the rescue again — it checks what that wallet holds before it sends anything.*
+The line reads *The network reorganised and this transaction is no longer part of the blockchain, so the rescue did not take effect. Nothing has been erased: the gas wallet is still here, so run the rescue again — it checks what that wallet holds before it sends anything.*
 
 This is the one answer that is bad news, and it is recoverable. What it means:
 
 - **The assets were not moved.** Whatever the transaction was going to do, it did not happen.
-- **Nothing was deleted.** The donor wallet and its private key are still in this browser, and that is what makes running the rescue again possible. What is left on that wallet is a separate question, and not one this check asks — it reads blocks, not balances. The funding step is where it gets answered.
-- **Finish — Manage Donor Assets** is blocked, and its reason reads *This transaction is no longer on the blockchain, so there is nothing to finish yet — run the rescue again.*
-- **Retry — Back to TX Builder** becomes available. That is the way out, and it is available for exactly this reason.
+- **Nothing was deleted.** The gas wallet and its private key are still in this browser, and that is what makes running the rescue again possible. What is left on that wallet is a separate question, and not one this check asks — it reads blocks, not balances. The top-up screen is where it gets answered.
+- **Finish — Manage Gas Wallet Assets** is blocked, and its reason reads *This transaction is no longer on the blockchain, so there is nothing to finish yet — run the rescue again.*
+- **Retry — Back to Check** becomes available. That is the way out, and it is available for exactly this reason.
 
-Press **Retry — Back to TX Builder**, build the transaction again, simulate it again and send it again. A rollback returns the gas that transaction would have spent, so a fresh funding step is usually not needed — but the site does not assume it: the funding step reads what the donor wallet actually holds and asks you to top it up if it is short.
+Press **Retry — Back to Check**: the rescue is prepared again there. Simulate it again and send it again. A rollback returns the gas that transaction would have spent, so a fresh top-up is usually not needed — but the site does not assume it: the top-up screen reads what the gas wallet actually holds and asks you to top it up if it is short.
 
 Notice that the sentence says *run the rescue again* and not "start over". How much of the plan that costs depends on the plan, and where the site can prove the answer it tells you. A rescue sent as more than one transaction carries a step-scope sentence — see [Which Step of the Plan the Answer Is About](#which-step-of-the-plan-the-answer-is-about) — and where every *other* step of that plan has been proved permanent, one more sentence follows it: *The rest of this plan already went through and is not affected — running the rescue again will not repeat it, only pick up from here.*
 
-That sentence appears only when the site holds that proof for every other step, so not seeing it is not bad news about them: it means the site has not proved them permanent, not that they were undone. And read it as a description of what the rebuild will find rather than a promise about what it will cost. There is one control — build the plan again — and the planner works out for itself which parts are still needed; a wallet whose tokens have already moved rebuilds to nothing at all. It can still turn out that a helper contract has to be deployed a second time, for instance if the site itself has been updated in between. That is a surprise on the gas estimate rather than a loss, and deploying again is the right thing to do when it happens.
+That sentence appears only when the site holds that proof for every other step, so not seeing it is not bad news about them: it means the site has not proved them permanent, not that they were undone. And read it as a description of what the new plan will find rather than a promise about what it will cost. There is one control — prepare the plan again — and the planner works out for itself which parts are still needed; a wallet whose tokens have already moved comes out with nothing left to send. It can still turn out that a helper contract has to be deployed a second time, for instance if the site itself has been updated in between. That is a surprise on the gas estimate rather than a loss, and deploying again is the right thing to do when it happens.
 
 ::: danger Send It Again, and Do Not Put It Off
 
@@ -489,7 +551,7 @@ The compromised wallet is still compromised and whatever was draining it is stil
 
 ### The Network Included the Transaction Again and Something Else Came of It
 
-The line reads *This transaction is on the blockchain, but not with the result this page recorded for it: the network reorganised and included it again, and what came of it the second time is different. So what you were shown about this step is no longer what happened. Nothing has been erased and the donor wallet is still here, though the attempt may have spent some of its gas. Check the balance of the wallet you were rescuing, and the gas left on the donor wallet, before you do anything else; then run the rescue again if the funds are still where they were.*
+The line reads *This transaction is on the blockchain, but not with the result this page recorded for it: the network reorganised and included it again, and what came of it the second time is different. So what you were shown about this step is no longer what happened. Nothing has been erased and the gas wallet is still here, though the attempt may have spent some of its gas. Check the balance of the wallet you were rescuing, and the gas left on the gas wallet, before you do anything else; then run the rescue again if the funds are still where they were.*
 
 This is the neighbour of the section above and its other half. There the reorganisation threw the transaction out of the blockchain altogether; here the network threw it out of one block and included it in another — and the second time round, something else came of it. Most often that means a transaction that went through reverted on its way back in: gas was spent and nothing was moved.
 
@@ -498,12 +560,12 @@ So the sentence does not say the transaction is gone: it is there, and sending i
 What changes on screen:
 
 - **The success card goes away.** The site stops claiming what it can no longer prove.
-- **Finish — Manage Donor Assets** is blocked, as it is after a reorganisation — but it says something else, because something else is true here. Its reason reads *This transaction is on the blockchain, but it came out differently from what is recorded here, so there is nothing to finish yet — run the rescue again.* After a reorganisation it says the transaction is no longer on the blockchain; here it is, and that is the whole difference between the two answers.
-- **Retry — Back to TX Builder** becomes available, and it does so whether the step ended in success or in an error, because that is the way out.
+- **Finish — Manage Gas Wallet Assets** is blocked, as it is after a reorganisation — but it says something else, because something else is true here. Its reason reads *This transaction is on the blockchain, but it came out differently from what is recorded here, so there is nothing to finish yet — run the rescue again.* After a reorganisation it says the transaction is no longer on the blockchain; here it is, and that is the whole difference between the two answers.
+- **Retry — Back to Check** becomes available, and it does so whether the step ended in success or in an error, because that is the way out.
 
 Check the balance of the wallet you were rescuing first — in [an explorer](/en/glossary#explorer) or in your own wallet. That is the only thing that settles it here: the result the page recorded and the result the network reports disagree, and the balance is what tells the truth. If the funds are still where they were, run the rescue again; if they have already left, there is nothing to repeat.
 
-Running it again is offered rather than urged: sending again costs gas and can revert the same way. The donor wallet itself is still here either way — it is the key the rescue is run with, and nothing removes it. How much gas is left on it is a different question, and the site does not know the answer: a transaction that reverted on its way back into the blockchain spent its gas doing so, while one the reorganisation returned did not. So check that balance too before you send anything again, in the same explorer.
+Running it again is offered rather than urged: sending again costs gas and can revert the same way. The gas wallet itself is still here either way — it is the key the rescue is run with, and nothing removes it. How much gas is left on it is a different question, and the site does not know the answer: a transaction that reverted on its way back into the blockchain spent its gas doing so, while one the reorganisation returned did not. So check that balance too before you send anything again, in the same explorer.
 
 ::: danger Do Not Put Off Checking the Balance
 
@@ -522,8 +584,8 @@ In the section above, the site has *two* answers about what came of the transact
 So the sentence claims nothing:
 
 - **The success card stays.** Nothing has refuted it. Taking it down because a field is missing would be inventing bad news, and this site does not do that in either direction.
-- **Finish — Manage Donor Assets works**, and that is one more thing separating this answer from the one above, where it is blocked. Nothing here has been refuted, so nothing is taken away from you: go on and withdraw the donor's leftovers if that is what you were doing. What stays held back is the three that discard the donor — replacing the donor wallet, erasing it, and erasing the whole rescue session — because the site did not reach "this is permanent", and only reaching it unlocks those three.
-- **Retry — Back to TX Builder is not offered**, because nothing says the rescue needs repeating — and repeating it costs gas.
+- **Finish — Manage Gas Wallet Assets works**, and that is one more thing separating this answer from the one above, where it is blocked. Nothing here has been refuted, so nothing is taken away from you: go on and withdraw what is left on the gas wallet if that is what you were doing. What stays held back is the three that discard the gas wallet — replacing the gas wallet, erasing it, and erasing the whole rescue session — because the site did not reach "this is permanent", and only reaching it unlocks those three.
+- **Retry — Back to Check is not offered**, because nothing says the rescue needs repeating — and repeating it costs gas.
 
 What ends it is the same thing that ends the section above: look at the balance of the wallet you were rescuing, in [an explorer](/en/glossary#explorer) or in your own wallet. If the funds have moved, the rescue happened. Then run the check again — on a later check the network may name the block in a form the site can read.
 
@@ -547,8 +609,8 @@ to read into it.
 ## Erasing the Keys From This Browser
 
 Under the result card, the send step offers one more button: **Erase keys from this browser**. It is
-not the same button as [Erase the donor wallet](/en/donor-wallet#how-to-erase-the-donor-wallet) — it
-erases more. It takes the donor mnemonic and private key, the compromised wallet keys you pasted,
+not the same button as [Erase gas wallet](/en/donor-wallet#how-to-erase-the-donor-wallet) — it
+erases more. It takes the gas wallet mnemonic and private key, the compromised wallet keys you pasted,
 and the saved state of this session, and then reloads the page. The text above it says so, and how
 it ends follows the line described in
 [After Sending: Is the Transaction Permanent?](#after-sending-is-the-transaction-permanent). Until
@@ -603,7 +665,7 @@ How to read what the card says:
 - **The card can show less than the rescue moved, and that says nothing about the rescue itself.** It states only amounts the rescue contract measured itself, and it names a token only from a verified list. Assets reported only by the token's own transfer log — NFTs among them — are left off the card, and the window counts them in a line of its own.
 - **The picture is in English**, whichever language the site is set to.
 
-A **Remove Delegation** send moves no assets, so it gets no card at all. Nor does a result saved by an earlier version of the site, from before it kept a record of what a rescue delivered.
+A **Remove delegation** send moves no assets, so it gets no card at all. Nor does a result saved by an earlier version of the site, from before it kept a record of what a rescue delivered.
 
 ## If Sending Fails
 
@@ -613,6 +675,6 @@ Check whether the transaction was actually broadcast. Sometimes a UI error does 
 
 ## Next
 
-- [Donor Asset Withdrawal](/en/asset-manager) — what to do with leftovers after sending.
+- [Gas Wallet Asset Withdrawal](/en/asset-manager) — what to do with what is left on the gas wallet after sending.
 - [Troubleshooting](/en/troubleshooting) — if simulation or sending failed.
-- [Service Fees](/en/service-fees) — what goes into the Fund Donor amount.
+- [Service Fees](/en/service-fees) — what goes into the amount to top up.

@@ -1,13 +1,13 @@
 ---
 title: Affiliate Link
-description: How to create and use affiliate links to earn a share of protocol fees from supported rescue flows.
+description: How to create and use affiliate links to earn a share of protocol fees from supported rescue methods.
 ---
 
 # Affiliate Link
 
 The `/affiliate` page helps create a link with your EVM payout address.
 
-If someone opens AntiDrain through your link and later uses a supported paid rescue flow, part of the fee can be paid to your address.
+If someone opens AntiDrain through your link and later uses a supported paid rescue method, part of the fee can be paid to your address.
 
 ## How to Create a Link
 
@@ -26,7 +26,7 @@ Do not use an address if:
 - It has an active EIP-7702 delegation
 - The address currently shows delegated code
 
-If you are not sure, check the address in an explorer or through RPC before creating the link. If the address has EIP-7702 delegation, remove it with Remove Delegation first, then use the address as the affiliate wallet.
+If you are not sure, check the address in an explorer or through RPC before creating the link. If the address has EIP-7702 delegation, remove it with **Remove delegation** first, then use the address as the affiliate wallet.
 
 ## How It Works
 
@@ -36,11 +36,11 @@ When a user opens the site with that link, AntiDrain saves your address locally 
 
 If the user's browser already has another affiliate wallet saved, the new address usually does not replace the old one. The user can clear the saved address on `/affiliate`.
 
-The affiliate wallet is also written into the rescue contract the first time one is created for a donor wallet. When the same donor wallet rescues again on the same network and AntiDrain finds that contract, it reuses it instead of paying to create a new one, and the reused contract keeps the affiliate wallet it was created with. That holds even if the browser no longer has the link saved, the user opened a private window, cleared the saved address, or opened a different affiliate link since. A new donor wallet starts from whatever the browser has saved at that moment.
+The affiliate wallet is also written into the rescue contract the first time one is created for a gas wallet. When the same gas wallet rescues again on the same network and AntiDrain finds that contract, it reuses it instead of paying to create a new one, and the reused contract keeps the affiliate wallet it was created with. That holds even if the browser no longer has the link saved, the user opened a private window, cleared the saved address, or opened a different affiliate link since. A new gas wallet starts from whatever the browser has saved at that moment.
 
 ::: info Fee Split Only
 
-At the fee shown in [Service Fees](/en/service-fees), the affiliate link does not increase the user's total fee. It only changes how an existing fee is split between protocol and affiliate. The **Fund Donor** step shows the rate that applies to your rescue and the calculation made from it; what is finally collected is settled while the transaction runs.
+At the fee shown in [Service Fees](/en/service-fees), the affiliate link does not increase the user's total fee. It only changes how an existing fee is split between protocol and affiliate. The **Fund Gas Wallet** panel, on the top-up screen of step 6, shows the rate that applies to your rescue and the calculation made from it; what is finally collected is settled while the transaction runs.
 
 It can still change what ends up being collected. The fee is then paid out to two addresses instead of one, and if the affiliate address cannot accept its share, that share usually goes to the protocol rather than staying with the user.
 
@@ -54,16 +54,16 @@ There are two payout types.
 
 This is a fee in the asset being rescued: in the token itself, or in the network's native coin when the rescue moves a native balance.
 
-When a supported token rescue flow applies the standard token fee, and the whole fee is collected:
+When a supported token rescue method applies the standard token fee, and the whole fee is collected:
 
 - Total fee is 20% of the rescued amount
-- User/recipient receives 80%
+- The user's safe address receives 80%
 - Protocol receives 15%
 - Affiliate receives 5%
 
 If there is no active affiliate wallet:
 
-- User/recipient receives 80%
+- The user's safe address receives 80%
 - Protocol receives 20%
 - Affiliate receives 0%
 
@@ -71,7 +71,7 @@ Examples:
 
 - If 100 USDT is rescued, the affiliate receives 5 USDT
 - If 1,000 TOKEN is rescued, the affiliate receives 50 TOKEN
-- If 0.5 ETH is rescued through a supported native transfer-all flow with the same split, the affiliate receives 0.025 ETH
+- If 0.5 ETH is rescued through a supported native transfer-all with the same split, the affiliate receives 0.025 ETH
 
 These figures are the ordinary case, worked out from the percentage. The rate is the most that is taken from a transfer, not a guaranteed amount: a token whose rules refuse part of the fee leaves less to split, and a token that keeps a cut of every transfer delivers less than the arithmetic here to every address involved, yours included. [Service Fees](/en/service-fees#1-token-rescue-fee) explains both.
 
@@ -102,26 +102,26 @@ The affiliate receives a payout only when all of these are true:
 
 - The user opened the site through your link
 - Your EVM address was saved as the affiliate wallet
-- The user reached a paid rescue flow
-- The selected flow supports affiliate fee sharing
+- The user reached a paid rescue method
+- The selected method supports affiliate fee sharing
 - The transaction was sent and executed successfully
-- That flow actually had a fee that can be split
+- That method actually had a fee that can be split
 
 The affiliate can receive a payout in these cases:
 
 - Supported ERC-20 token rescue where token fee applies
-- Permit Rescue in either of its modes, since the token fee applies to both
+- **Transfer by signature (Permit)** in either of its modes, since the token fee applies to both
 - DeBank/Bundler token transfer when that route applies fee split
 - DeBank native transfer-all, which is added when a selected pool pays out the native coin: the native balance is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
-- The native coin a Custom TX Builder rescue returns from the compromised wallet to the donor at the end: it is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
-- Custom TX Builder / DeBank actions with native service fee, such as raw calls, NFT/pool actions, or other fee-bearing operations
+- The native coin a **Transfer assets** rescue returns from the compromised wallet to the gas wallet at the end: it is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
+- **Transfer assets** / **Withdraw from protocols (DeBank)** calls with native service fee, such as raw calls, NFT/pool actions, or other fee-bearing operations
 
 The affiliate does not receive a payout if:
 
 - The user did not open your link
 - The address was not saved or was cleared
-- The flow is free
-- The flow does not support affiliate fee sharing
+- The method is free
+- The method does not support affiliate fee sharing
 - The transaction was not sent or failed before payout
 - The affiliate wallet cannot receive the payout
 
@@ -145,8 +145,8 @@ Check that:
 - The full link was copied
 - The user opened your link
 - `/affiliate` shows the expected saved affiliate wallet for the user
-- The flow actually supports fee sharing
-- The selected flow has a fee that can produce a payout
+- The method actually supports fee sharing
+- The selected method has a fee that can produce a payout
 
 ## Next
 

@@ -19,19 +19,19 @@ A set of 12 or 24 words that private keys are derived from, usually for many add
 
 ### Compromised wallet
 
-A wallet whose private key or seed phrase may have reached someone else. Such a wallet must never be used again, even after the assets are moved out.
+A wallet whose private key or seed phrase may have reached someone else. Such a wallet must never be used again, even after the assets are moved out. The workspace's first step, **Compromised wallets**, asks for the key of each one: the rescue is signed with it in your browser.
 
 ### Drainer
 
 Software that automatically moves funds out of a wallet it has access to. It works faster than a person and reacts to anything that arrives.
 
-### Recipient
+### Safe address {#recipient}
 
-The address the rescued assets will arrive at. It must be new and derived from a different seed phrase — see [Before You Start](/en/prepare).
+The address the rescued assets will arrive at, entered on the workspace's third step, **Where to send**. Every rescue method delivers there. It must be new and derived from a different seed phrase — see [Before You Start](/en/prepare). Older versions of the site called it the recipient.
 
-### Donor wallet
+### Gas wallet {#donor-wallet}
 
-A separate clean wallet that pays only for gas. It exists because topping up a compromised wallet is not an option.
+A separate clean wallet that pays only for gas and sends the rescue, created on the workspace's fourth step, **Gas wallet**. It exists because topping up a compromised wallet is not an option. The rescued assets go to the safe address, not here. Older versions of the site called it the donor wallet — see [Gas Wallet](/en/donor-wallet).
 
 ## Networks and Transactions
 
@@ -65,7 +65,7 @@ A trial run of the transaction without sending it: the site shows what would hap
 
 ### Transaction plan
 
-The assembled set of data to be sent. It is valid for five minutes: gas prices and balances go stale in that time, so an expired plan has to be rebuilt.
+The assembled set of data to be sent, prepared on the **Check** step. It is valid for five minutes: gas prices and balances go stale in that time, so an expired plan has to be prepared again.
 
 ### Broadcast
 
@@ -73,7 +73,7 @@ The moment a signed transaction goes out to the network. After broadcast it cann
 
 ### Permanent transaction
 
-A transaction the network can no longer take back. Being confirmed is not the same thing: for a while — from a few seconds to about half an hour, depending on the network — a network can still reshuffle its most recent blocks, and a transaction reshuffled away stops having happened. The site checks this before it lets the donor wallet be replaced or erased, or the whole rescue session erased — see [After Sending: Is the Transaction Permanent?](/en/simulation-funding-sending#after-sending-is-the-transaction-permanent).
+A transaction the network can no longer take back. Being confirmed is not the same thing: for a while — from a few seconds to about half an hour, depending on the network — a network can still reshuffle its most recent blocks, and a transaction reshuffled away stops having happened. The site checks this before it lets the gas wallet be replaced or erased, or the whole rescue session erased — see [After Sending: Is the Transaction Permanent?](/en/simulation-funding-sending#after-sending-is-the-transaction-permanent).
 
 ### Tx hash
 
@@ -103,9 +103,17 @@ A way to authorise a token transfer with a signature, without a separate `approv
 
 ### EIP-7702 delegation
 
-A mechanism that makes an ordinary wallet execute code at a given address. Useful in itself, but a delegation signed over to an attacker lets them drive the wallet's transactions. It is cleared by the Remove Delegation action.
+A mechanism that makes an ordinary wallet execute code at a given address. Useful in itself, but a delegation signed over to an attacker lets them drive the wallet's transactions. It is cleared by the **Remove delegation** method.
 
 ## AntiDrain Terms
+
+### Rescue method
+
+How a rescue moves the assets, chosen on the workspace's second step, **What to rescue**. There are four: **Remove delegation**, **Transfer assets**, **Transfer by signature (Permit)** and **Withdraw from protocols (DeBank)**. The site recommends one once it has checked the wallets — see [Rescue Methods](/en/rescue-actions).
+
+### Added by hand
+
+An asset you entered yourself with **Add by hand** on the **What to rescue** step, rather than one **Find assets** found. NFTs, and tokens DeBank does not list, are always added this way, and they are moved by **Transfer assets**.
 
 ### Bundler
 
@@ -121,7 +129,7 @@ Contract call data in hex form. It is only needed in the custom transaction mode
 
 ### Fee unit
 
-How some actions are priced: one unit equals $5, and the site converts that into the native coin at the current price. It is used where a percentage of the amount makes no sense — an NFT transfer, for example.
+How some transfers are priced: one unit equals $5, and the site converts that into the native coin at the current price. It is used where a percentage of the amount makes no sense — an NFT transfer, for example.
 
 ### Balance at execution
 

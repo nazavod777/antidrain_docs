@@ -1,22 +1,28 @@
 /**
  * Regenerates the UI screenshots used in the docs.
  *
- * The docs name interface elements constantly ("press Build Transaction",
- * "check the summary"), so a reader needs to see the screen. Hand-taken
+ * The docs name interface elements constantly ("press Add a transfer",
+ * "paste the safe address"), so a reader needs to see the screen. Hand-taken
  * screenshots go stale silently, which is why this is a script: after a site
  * redesign, `npm run screenshots` is the whole update.
  *
- * NOT BYTE-REPRODUCIBLE. Every frame contains the live block number and gas
- * price, so a rerun changes all of them. Verified: two consecutive runs
- * produced the same file set and the same total size, and six of six files
- * differed byte for byte. Judge a rerun by the file list and the budget, not by
- * the diff — and look at the images, because that is the only check that
- * catches a UI change.
+ * NOT BYTE-REPRODUCIBLE. The compromised wallet and the gas wallet are
+ * generated per run, so the frames that show them carry a new address every
+ * time, and the header carries the live block number and gas price. Judge a
+ * rerun by the file list and the budget, not by the diff — and look at the
+ * images, because that is the only check that catches a UI change.
  *
- * SECRETS. The product already masks the mnemonic and the private key behind
- * dots, so simply not clicking "show" keeps them off the image. That is an
- * absence of exposure rather than a defence, so every field that can hold a
- * secret is also blurred here before the shutter. Both layers, deliberately.
+ * SECRETS. The product already masks the gas wallet's mnemonic and private key
+ * behind dots, and the compromised wallet's key field behind a CSS mask, so
+ * simply not clicking "show" keeps them off the image. That is an absence of
+ * exposure rather than a defence, so every field that can hold a secret is also
+ * blurred here before the shutter. Both layers, deliberately.
+ *
+ * VIEWPORT. 1440 wide is where the workspace takes its desktop layout: the
+ * rescue plan docks beside the step instead of covering its lower edge as a
+ * sheet, and the step bar has room for every step's name. 1600 tall keeps the
+ * tallest panel inside the viewport, so the sticky site header is never shot
+ * over the top of a panel that had to be scrolled to.
  *
  * STALENESS. Because the bytes cannot be compared, every run also records what
  * each frame rendered — text, controls, geometry, a few styles — in
@@ -77,7 +83,13 @@ const MAX_TOTAL_KB = 1200
 
 /** Anything that could render a secret, blurred before every shot. */
 const SECRET_SELECTORS = [
-  '.wf__value--mono',
+  // Every value field of the gas wallet panel (WalletField.tsx) that holds a
+  // value: the mnemonic, the private key, and the address beside them. An empty
+  // field shows a dash, left sharp so the empty frame reads as empty.
+  '.wf__value:not(:has(.wf__placeholder))',
+  // The compromised wallet's private-key field (CompromisedKeyInput.tsx). It is
+  // empty in every frame, because the step clears it once the key is added.
+  '.cw-key__input',
   '[class*="mnemonic"]',
   '[class*="privateKey"]',
   '[class*="private-key"]',
@@ -85,47 +97,99 @@ const SECRET_SELECTORS = [
 
 const LANGS = ['ru', 'en']
 
+/** How long a step button may stay locked after the step before it is done. */
+const STEP_UNLOCK_TIMEOUT_MS = 15_000
+
+/** How long a chain read the frame depends on (the wallet scan, the advice) may take. */
+const CHAIN_READ_TIMEOUT_MS = 30_000
+
+/** The ceiling on waiting for a panel's transitions to finish before the shutter. */
+const SETTLE_TIMEOUT_MS = 2_000
+
+/**
+ * Every string this run clicks or waits for, copied verbatim from the site's
+ * catalogs (`antidrain_site/src/constants/translations/*.ts`, EN_TRANSLATIONS and
+ * RU_TRANSLATIONS). The catalog key is named beside each one.
+ */
 const labels = {
   ru: {
-    create: 'Создать кошелёк',
-    export: 'Экспортировать резервную копию',
-    step2: 'Выбор действия',
-    customAction: 'Конструктор Custom TX',
-    addKey: 'Добавить приватный ключ',
-    addTx: 'Добавить транзакцию',
+    keyLabel: 'Приватный ключ взломанного кошелька', // cw.keyLabel
+    addWallet: 'Добавить', // cw.addFirst
+    walletsChecked: 'Кошельки проверены', // cw.statusChecked
+    stepAssets: 'Что спасаем', // steps.assets
+    adviceNothing: 'Спасать нечего — ничего не найдено.', // ra.adviceNothing
+    methodTransfer: 'Перевести активы', // ra.methodCustomBatch
+    addTransfer: 'Добавить перевод', // ra.cbAddRow
+    txErc20: 'Перевод токенов (ERC-20)', // ctx.erc20
+    txErc721: 'Перевод NFT (ERC-721)', // ctx.erc721
+    txErc1155: 'Перевод мульти-токена (ERC-1155)', // ctx.erc1155
+    txCustom: 'Произвольная транзакция', // ctx.custom
+    removeEntry: 'Удалить транзакцию {n}', // ra.removeEntry
+    stepDestination: 'Куда отправить', // steps.destination
+    safeAddress: 'Безопасный адрес', // sd.inputLabel
+    stepGasWallet: 'Кошелёк для газа', // steps.gasWallet
+    generate: 'Создать кошелёк', // donor.generate
+    export: 'Экспортировать резервную копию', // donor.export
+    exportConfirm: 'Я сохранил файл резервной копии и могу восстановить из него кошелёк', // donor.exportConfirmLabel
   },
   en: {
-    create: 'Generate Wallet',
-    export: 'Export Backup',
-    step2: 'Select Action',
-    customAction: 'Custom TX Builder',
-    addKey: 'Add Private Key',
-    addTx: 'Add Transaction',
+    keyLabel: 'Private key of a compromised wallet', // cw.keyLabel
+    addWallet: 'Add', // cw.addFirst
+    walletsChecked: 'Wallets checked', // cw.statusChecked
+    stepAssets: 'What to rescue', // steps.assets
+    adviceNothing: 'Nothing to rescue was found.', // ra.adviceNothing
+    methodTransfer: 'Transfer assets', // ra.methodCustomBatch
+    addTransfer: 'Add a transfer', // ra.cbAddRow
+    txErc20: 'Transfer Tokens (ERC-20)', // ctx.erc20
+    txErc721: 'Transfer NFT (ERC-721)', // ctx.erc721
+    txErc1155: 'Transfer NFT (ERC-1155)', // ctx.erc1155
+    txCustom: 'Custom Transaction', // ctx.custom
+    removeEntry: 'Remove transaction {n}', // ra.removeEntry
+    stepDestination: 'Where to send', // steps.destination
+    safeAddress: 'Safe address', // sd.inputLabel
+    stepGasWallet: 'Gas wallet', // steps.gasWallet
+    generate: 'Generate Wallet', // donor.generate
+    export: 'Export Backup', // donor.export
+    exportConfirm: 'I saved the backup file and can restore the wallet from it', // donor.exportConfirmLabel
   },
 }
 
 /**
- * The four transaction types inside Custom TX Builder, in the order the picker
- * renders them (CustomWalletItem.tsx TX_TYPE_KEYS).
+ * The four transfer kinds in the «Transfer assets» method's type picker, in the
+ * order it renders them (AddEntryControl.tsx ENTRY_TYPES), with the label each
+ * chip carries.
  */
 const TX_TYPES = ['erc20', 'erc721', 'erc1155', 'custom']
+const TX_TYPE_LABEL = { erc20: 'txErc20', erc721: 'txErc721', erc1155: 'txErc1155', custom: 'txCustom' }
 
-/** A throwaway key so the builder has a wallet to attach transactions to. It is
- *  generated per run, never funded, and blurred in every frame. */
-export const throwawayKey = () =>
-  '0x' + Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+const randomHex = (length) =>
+  Array.from({ length }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+
+/** A throwaway key for the compromised wallet, so the steps after it have a
+ *  wallet to work with. It is generated per run and never funded. */
+export const throwawayKey = () => `0x${randomHex(64)}`
+
+/** A throwaway safe address, typed only to unlock the gas wallet step and shown
+ *  in no frame: an address in a docs image is an address someone will copy. */
+export const throwawayAddress = () => `0x${randomHex(40)}`
 
 /** The name of the frame for a transaction type, in picker order. */
 export const txFrameName = (index, type) => `0${6 + index}-tx-${type}`
 
-/** Every frame a run must produce, per locale. The docs reference them by file name. */
+/**
+ * Every frame a run must produce, per locale, in the order the flow reaches
+ * them. The docs reference them by file name.
+ */
 export const EXPECTED_FRAMES = [
-  '01-donor-empty',
-  '02-donor-created',
-  '03-select-action',
+  '01-compromised-empty',
+  '02-compromised-added',
+  '03-assets',
   '04-header',
   '05-tx-types',
   ...TX_TYPES.map((type, index) => txFrameName(index, type)),
+  '10-destination',
+  '11-gas-wallet-empty',
+  '12-gas-wallet-created',
 ]
 
 /** A frame the flow could not reach ends the run; see ALL OR NOTHING above. */
@@ -223,6 +287,12 @@ function runSelfTest() {
   if (throwawayKey() === throwawayKey()) {
     throw new Error('Screenshot self-test failed: the throwaway key is not generated per run')
   }
+  // The safe address must pass the site's address check, or the gas wallet
+  // step never unlocks.
+  const address = throwawayAddress()
+  if (!/^0x[0-9a-f]{40}$/.test(address) || throwawayAddress() === throwawayAddress()) {
+    throw new Error(`Screenshot self-test failed: throwaway address was ${address}`)
+  }
 
   // Frame names must stay in picker order and stay sortable, because the docs
   // reference them by file name.
@@ -232,20 +302,25 @@ function runSelfTest() {
   }
 
   // Product vocabulary is copied from the site, and both locales must carry all
-  // of it. Six labels today.
-  if (assertLabelParity(labels, LANGS) !== 6) {
+  // of it. Eighteen labels today.
+  if (assertLabelParity(labels, LANGS) !== 18) {
     throw new Error('Screenshot self-test failed: the label set changed size without this test noticing')
   }
   expectFailure(
-    () => assertLabelParity({ ...labels, en: { ...labels.en, addTx: undefined } }, LANGS),
-    'labels.en.addTx is empty',
+    () => assertLabelParity({ ...labels, en: { ...labels.en, addTransfer: undefined } }, LANGS),
+    'labels.en.addTransfer is empty',
     'a locale that lost one of the strings the run clicks',
   )
   expectFailure(
-    () => assertLabelParity({ ru: labels.ru, en: { create: 'Generate Wallet' } }, LANGS),
+    () => assertLabelParity({ ru: labels.ru, en: { generate: 'Generate Wallet' } }, LANGS),
     'labels.en does not match labels.ru',
     'a locale missing half its strings',
   )
+  // Every transfer kind is clicked by its chip's label, so each one needs a label.
+  const unlabelled = TX_TYPES.filter((type) => !(TX_TYPE_LABEL[type] in labels[LANGS[0]]))
+  if (unlabelled.length) {
+    throw new Error(`Screenshot self-test failed: no label for the transfer kinds ${unlabelled.join(', ')}`)
+  }
 
   // Every field that could hold a secret is blurred before the shutter. An
   // empty list would silently turn that second layer off.
@@ -276,7 +351,7 @@ function runSelfTest() {
 
   // The frame list is what both the run and the check hold the set to, so it
   // must be complete, unique and sortable in the order the docs show them.
-  if (EXPECTED_FRAMES.length !== 9 || new Set(EXPECTED_FRAMES).size !== 9) {
+  if (EXPECTED_FRAMES.length !== 12 || new Set(EXPECTED_FRAMES).size !== 12) {
     throw new Error(`Screenshot self-test failed: the expected frames were ${EXPECTED_FRAMES.join(',')}`)
   }
   if ([...EXPECTED_FRAMES].sort().join(',') !== EXPECTED_FRAMES.join(',')) {
@@ -311,103 +386,162 @@ const FINGERPRINT_OPTIONS = {
   styleProperties: STYLE_PROPERTIES,
 }
 
+/** `template` with `{name}` placeholders filled, the way the site fills its catalog strings. */
+const fillLabel = (template, values) =>
+  template.replace(/\{(\w+)\}/gu, (match, name) => (name in values ? String(values[name]) : match))
+
+/**
+ * Waits until the page's finite transitions and animations have run out, so a
+ * frame is never shot or measured halfway through one. Infinite ones (a
+ * spinner) are left alone, and the wait is capped rather than trusted.
+ */
+const settle = (page) =>
+  page.evaluate(
+    (timeoutMs) =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+        new Promise((done) => setTimeout(done, timeoutMs)),
+      ]).then(() => undefined),
+    SETTLE_TIMEOUT_MS,
+  )
+
+/**
+ * Opens a step from the step bar by its name, and waits for `ready` to show it
+ * arrived. The bar's button exists whether or not the step is unlocked, so a
+ * click that cannot land within the timeout means the step before it was never
+ * done, and the run stops.
+ */
+async function openStep(page, lang, label, ready) {
+  const button = page.locator('.step-nav__btn', { hasText: label }).first()
+  try {
+    await button.click({ timeout: STEP_UNLOCK_TIMEOUT_MS })
+    await ready.waitFor({ timeout: STEP_UNLOCK_TIMEOUT_MS })
+  } catch {
+    throw unreachable(lang, `the step "${label}" did not open`)
+  }
+}
+
+/** Waits for a state the frame is about, naming it if it never comes. */
+async function waitForState(lang, locator, what, options = {}) {
+  try {
+    await locator.waitFor({ timeout: CHAIN_READ_TIMEOUT_MS, ...options })
+  } catch {
+    throw unreachable(lang, `${what} never showed`)
+  }
+}
+
 /**
  * Walks one locale through the workspace and hands every frame to `capture`.
  * The shooting run and the check both come through here, so they cannot
  * disagree about which state of the UI a frame is.
+ *
+ * Every step is reached the way a person reaches it — a key pasted, a method
+ * chosen, an address typed, a wallet generated and its backup confirmed — so
+ * no frame shows a state the site would not put on screen by itself.
  */
 async function walkLocale(page, url, lang, capture) {
+  const text = labels[lang]
   await page.goto(`${url}workspace`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(2500)
 
   // Each shot is cropped to the panel it is about. A viewport-wide capture
   // dragged in the top of the following section, which rendered in the docs
-  // as a clipped stray heading.
-  const donorPanel = page.locator('.dw').first()
+  // as a clipped stray heading. Every step before the gas wallet sits in the
+  // same frame (`RescueStepFrame.tsx`), and only one step is mounted at a time.
+  const stepPanel = page.locator('.rsf').first()
 
-  // 1. Step one, before anything is generated: the fields are empty, so this
-  //    frame cannot leak a key even in principle.
-  await capture('01-donor-empty', donorPanel)
+  // 1. Step one, «Compromised wallets», before any key is pasted: the field is
+  //    empty, so this frame cannot leak a key even in principle. The note that
+  //    waits for the network stays out of the frame.
+  const keyField = page.getByLabel(text.keyLabel, { exact: true })
+  await waitForState(lang, keyField, `the field "${text.keyLabel}"`)
+  await waitForState(lang, page.locator('.rsf .rnote').first(), 'the step without its waiting note', { state: 'detached' })
+  await capture('01-compromised-empty', stepPanel)
 
-  // 2. Generate the donor, then the same panel with values — masked by the
-  //    product and blurred by us.
-  await page.getByRole('button', { name: labels[lang].create }).click()
-  await page.waitForTimeout(1500)
-  await capture('02-donor-created', donorPanel)
+  // 2. A throwaway key added, and the chain's answer about that wallet on its
+  //    row. The step's own status says when every wallet has been read.
+  await keyField.fill(throwawayKey())
+  await page.getByRole('button', { name: text.addWallet, exact: true }).click()
+  await waitForState(lang, page.getByText(text.walletsChecked, { exact: true }), `"${text.walletsChecked}"`, { state: 'attached' })
+  await capture('02-compromised-added', stepPanel)
 
-  // 3. Step two unlocks only after the backup is exported, which is the gate
-  //    readers most often get stuck on.
-  try {
-    const download = page.waitForEvent('download', { timeout: 8000 })
-    await page.getByRole('button', { name: labels[lang].export }).click()
-    await download
-  } catch {
-    console.warn(`  ${lang}: backup export did not fire a download; step 2 may stay locked`)
-  }
-  await page.waitForTimeout(800)
+  // 3. «What to rescue» as it opens: the wallet's search, the advice the scan
+  //    produced, and the four methods with nothing chosen yet.
+  await openStep(page, lang, text.stepAssets, page.getByRole('heading', { level: 2, name: text.stepAssets, exact: true }))
+  await waitForState(lang, page.getByText(text.adviceNothing, { exact: true }).first(), `the advice "${text.adviceNothing}"`)
+  await capture('03-assets', stepPanel)
 
-  // Downloading is no longer the whole gate: the site asks the user to confirm
-  // the file actually landed, and step two stays locked until that box is
-  // ticked (`donor.exportConfirmHint`). Targeted by id rather than by label so
-  // this does not need a fourth per-language string, and forced because the
-  // native input sits behind a styled one.
-  const exportAck = page.locator('#donor-export-confirm')
-  if (!(await exportAck.count())) throw unreachable(lang, 'the export confirmation #donor-export-confirm is gone, so step 2 cannot unlock')
-  await exportAck.check({ force: true })
-  await page.waitForTimeout(600)
-
-  const step2 = page.locator('.step-nav__btn', { hasText: labels[lang].step2 }).first()
-  if (!(await step2.count())) throw unreachable(lang, `no step button reads "${labels[lang].step2}"`)
-  await step2.click({ timeout: 5000 })
-  await page.waitForTimeout(1800)
-  // Guard the panel, not the nav button: the button exists whether or not
-  // the step unlocked.
-  const panel = page.locator('.action-selector__panel').first()
-  if (!(await panel.count())) throw unreachable(lang, 'step 2 did not unlock')
-  await capture('03-select-action', panel)
-
-  // 4. The header on its own: network selector, block, gas price, and the
-  //    six-step bar. Referenced wherever the text talks about picking a
-  //    network or moving between steps.
+  // 4. The header on its own: network selector, block, gas price, the mode
+  //    and language switches. Shot here because its block and gas price have
+  //    loaded by now; they are masked in the manifest either way.
+  await waitForState(lang, page.locator('.net-stats__value--placeholder'), 'the network stats', { state: 'detached' })
   await capture('04-header', page.locator('.header').first())
 
-  // 5. Custom TX Builder, one frame per transaction type. The path is taken
-  //    from the components rather than guessed: the key form is hidden behind
-  //    the Add Private Key button (CustomTxPanel.tsx `showAddForm`), and the
-  //    type picker only appears after Add Transaction (CustomWalletItem.tsx).
-  const action = page.getByText(labels[lang].customAction, { exact: false }).first()
-  if (!(await action.count())) throw unreachable(lang, `no action reads "${labels[lang].customAction}"`)
-  await action.click()
-  await page.waitForTimeout(1800)
-
-  await page.getByRole('button', { name: labels[lang].addKey }).first().click()
-  await page.waitForTimeout(500)
-  await page.locator('.cxp__add-input').first().fill(throwawayKey())
-  await page.locator('.cxp__add-confirm').first().click()
-  await page.waitForTimeout(1200)
-
-  await page.getByRole('button', { name: labels[lang].addTx }).first().click()
-  await page.waitForTimeout(900)
-
-  // The picker itself: the four types side by side.
-  await capture('05-tx-types', page.locator('.cwi__type-wrap').first())
+  // 5. «Transfer assets», one frame per transfer kind. The card's label is
+  //    clicked, as a person does: the radio inside it is visually hidden. The
+  //    rows of the method's own editor are used, not «Added by hand», which
+  //    offers the same picker above the methods.
+  await page.locator('.ra-methods').getByText(text.methodTransfer, { exact: true }).click()
+  const editor = page.locator('.ra-editor').first()
+  const addTransfer = editor.getByRole('button', { name: text.addTransfer, exact: true })
+  const removeTransfer = editor.getByRole('button', { name: fillLabel(text.removeEntry, { n: 1 }), exact: true })
 
   for (const [index, type] of TX_TYPES.entries()) {
-    const chip = page.locator('.cwi__type-chip').nth(index)
-    if (!(await chip.count())) throw unreachable(lang, `the type picker has no chip ${index + 1} for ${type}`)
+    await addTransfer.click()
+    if (index === 0) {
+      // The picker itself: the four kinds side by side.
+      await capture('05-tx-types', editor.locator('.cwi__type-wrap').first())
+    }
+    const chip = editor.getByRole('button', { name: text[TX_TYPE_LABEL[type]], exact: true })
+    if (!(await chip.count())) throw unreachable(lang, `the type picker has no "${text[TX_TYPE_LABEL[type]]}"`)
     await chip.click()
-    await page.waitForTimeout(1100)
-    // The filled-in entry, showing exactly which fields this type asks for.
-    await capture(txFrameName(index, type), page.locator('.cte').first())
-    // Back to the picker for the next type. Without the removal the next
-    // frame would still be this entry, shot under the next type's name.
-    const removeButton = page.locator('.cte__remove').first()
-    if (!(await removeButton.count())) throw unreachable(lang, `the ${type} entry has no remove button`)
-    await removeButton.click()
-    await page.waitForTimeout(700)
-    await page.getByRole('button', { name: labels[lang].addTx }).first().click()
-    await page.waitForTimeout(800)
+    // The new row, showing exactly which fields this kind asks for.
+    await capture(txFrameName(index, type), editor.locator('.cte').first())
+    // Removed before the next kind, or that kind's frame would still show it.
+    if (!(await removeTransfer.count())) throw unreachable(lang, `the ${type} row has no "${fillLabel(text.removeEntry, { n: 1 })}"`)
+    await removeTransfer.click()
+    await removeTransfer.waitFor({ state: 'detached' })
   }
+
+  // One token transfer back in, unshot: a method with a row is what counts the
+  // step as done, and only a row that sends to a recipient makes the next step
+  // ask for a safe address — a custom call alone leaves «Where to send» with
+  // nothing to fill in.
+  await addTransfer.click()
+  await editor.getByRole('button', { name: text[TX_TYPE_LABEL.erc20], exact: true }).click()
+  await waitForState(lang, removeTransfer, `the ${TX_TYPES[0]} row`)
+
+  // 6. «Where to send» as it opens, with the field empty. The address typed
+  //    next only unlocks the following step and is never shot.
+  await openStep(page, lang, text.stepDestination, page.getByRole('heading', { level: 2, name: text.stepDestination, exact: true }))
+  await capture('10-destination', stepPanel)
+  await page.getByLabel(text.safeAddress, { exact: true }).fill(throwawayAddress())
+
+  // 7. «Gas wallet», empty, then generated, exported and confirmed. The
+  //    confirmation is what unlocks the step after it, and it is ticked by its
+  //    visible label, as a person ticks it: the native box is hidden behind a
+  //    drawn one, so a click aimed at it would land on the label anyway.
+  const gasPanel = page.locator('.dw').first()
+  await openStep(page, lang, text.stepGasWallet, gasPanel)
+  await capture('11-gas-wallet-empty', gasPanel)
+
+  await page.getByRole('button', { name: text.generate, exact: true }).click()
+  try {
+    const download = page.waitForEvent('download', { timeout: 8000 })
+    await page.getByRole('button', { name: text.export, exact: true }).click()
+    await download
+  } catch {
+    throw unreachable(lang, `"${text.export}" did not download the backup, so the confirmation never appears`)
+  }
+  const confirmation = page.getByRole('checkbox', { name: text.exportConfirm, exact: true })
+  await waitForState(lang, confirmation, `the confirmation "${text.exportConfirm}"`, { state: 'attached' })
+  await gasPanel.getByText(text.exportConfirm, { exact: true }).click()
+  if (!(await confirmation.isChecked())) throw unreachable(lang, `clicking "${text.exportConfirm}" did not tick it`)
+  await capture('12-gas-wallet-created', gasPanel)
 }
 
 /**
@@ -617,7 +751,7 @@ async function renderAll(staging) {
       if (staging) mkdirSync(join(staging, lang), { recursive: true })
 
       const context = await browser.newContext({
-        viewport: { width: 1280, height: 900 },
+        viewport: { width: 1440, height: 1600 },
         deviceScaleFactor: 1,
         acceptDownloads: true,
       })
@@ -631,7 +765,13 @@ async function renderAll(staging) {
       const page = await context.newPage()
 
       const capture = async (name, target) => {
+        // The pointer rests where the last click left it, which is often on
+        // the control that just replaced the clicked one (the type picker opens
+        // under "Add a transfer"). Whether that hover is drawn yet is a race,
+        // so the pointer is parked on the header's empty corner before every shot.
+        await page.mouse.move(0, 0)
         await blurSecrets(page)
+        await settle(page)
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
         if (staging) await target.screenshot({ path: join(staging, lang, `${name}.png`) })
         rendered[lang][name] = sealFrame(await target.evaluate(collectFingerprint, FINGERPRINT_OPTIONS), `${lang}/${name}`)

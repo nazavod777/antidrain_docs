@@ -29,43 +29,43 @@ Do not work through:
 
 ::: danger Keys to Never Paste
 
-Add only the private keys needed for the selected rescue action.
+Add only the private keys of the compromised wallets you are rescuing from.
 
 Do not paste:
 
 - A main wallet seed phrase unless absolutely needed
 - Private keys for wallets with large balances
-- The donor private key into fields meant for rescue wallets
+- The gas wallet's private key into the field for compromised wallets
 
 :::
 
-If the site asks for a private key, first check which role that field means. The donor and the rescue wallet are different roles.
+If the site asks for a private key, first check which role that field means. The gas wallet and a compromised wallet are different roles.
 
-## Use a Separate Donor
+## Use a Separate Gas Wallet {#use-a-separate-donor}
 
-It is safer to use a separate donor wallet created only for rescue transactions.
+It is safer to use a separate gas wallet created only for rescue transactions.
 
-The donor should hold only the amount needed for gas and the current flow.
+The gas wallet should hold only the amount needed for gas and the current rescue.
 
-Do not send all your funds to the donor. The Fund Donor step shows the calculation. Fund roughly that amount plus a small buffer for gas changes.
+Do not send all your funds to the gas wallet. The top-up on the last step, **Top up and send**, shows the calculation. Fund roughly that amount plus a small buffer for gas changes.
 
 ## Check the Network
 
 Before every send, make sure the selected network is correct.
 
-For example, if the assets are on Ethereum, do not send the flow on BNB Chain or another network.
+For example, if the assets are on Ethereum, do not send the rescue on BNB Chain or another network.
 
 Also check RPC. If RPC returns a different chain ID or does not respond, the site may block actions. That is expected: fixing RPC is safer than sending blindly.
 
-When the page loads, and again whenever you point it at a network or an RPC this tab has not asked before, the network actions are unavailable and say the site is checking the chain ID of this RPC. It is not a per-step wait, and not a repeating one: the answer is remembered for that endpoint, so neither moving between steps nor returning to an endpoint you have already used asks again. It is not a problem with your RPC either, and there is nothing to fix — the site is asking the node which chain it is on, and it will not let you build, simulate, fund or send against a node it has not heard from. How long it lasts depends on the node. When it does not answer, the site pauses and asks again — after 5 seconds, then 10, then 20 — and every ask can itself wait for a reply, up to 10 seconds for each of the network's endpoints it tries, so a slow or silent endpoint can make the whole wait noticeably longer than the pauses add up to. If the third repeat fails too, the site stops saying it is checking and asks you to choose a working RPC. Nothing you chose is lost by that: the selected action and your drafts stay as they were. If the failure looks temporary — a timeout, a rate limit, an overloaded server — the site keeps asking the node by itself every few seconds. If the node answered nothing usable, the site asks it again only when you come back to this tab or your connection returns, so switching to another tab and back is how you make it check once more. Either way, as soon as the node answers with the right chain you carry on where you were. Only a node that answers with a different chain sends the process back to the first step. The wording tells the two apart: "checking" clears on its own, while a request to choose a working RPC means the node either answered with the wrong chain or did not answer at all.
+When the page loads, and again whenever you point it at a network or an RPC this tab has not asked before, the network actions are unavailable and say the site is checking the chain ID of this RPC. It is not a per-step wait, and not a repeating one: the answer is remembered for that endpoint, so neither moving between steps nor returning to an endpoint you have already used asks again. It is not a problem with your RPC either, and there is nothing to fix — the site is asking the node which chain it is on, and it will not let you prepare, simulate, fund or send against a node it has not heard from. How long it lasts depends on the node. When it does not answer, the site pauses and asks again — after 5 seconds, then 10, then 20 — and every ask can itself wait for a reply, up to 10 seconds for each of the network's endpoints it tries, so a slow or silent endpoint can make the whole wait noticeably longer than the pauses add up to. If the third repeat fails too, the site stops saying it is checking and asks you to choose a working RPC. Nothing you chose is lost by that: the selected method and what you entered stay as they were. If the failure looks temporary — a timeout, a rate limit, an overloaded server — the site keeps asking the node by itself every few seconds. If the node answered nothing usable, the site asks it again only when you come back to this tab or your connection returns, so switching to another tab and back is how you make it check once more. Either way, as soon as the node answers with the right chain you carry on where you were. Only a node that answers with a different chain sends the process back to the first step. The wording tells the two apart: "checking" clears on its own, while a request to choose a working RPC means the node either answered with the wrong chain or did not answer at all.
 
-## Check the Recipient
+## Check the Safe Address {#check-the-recipient}
 
-Recipient is the address that should receive the assets.
+The safe address is where the rescued assets go. Every method delivers there.
 
-If the recipient is wrong, assets can go to the wrong wallet.
+If the safe address is wrong, assets can go to the wrong wallet. The site refuses one of your compromised wallets, but it cannot tell whether an ordinary wallet is yours.
 
-It is best to create a new safe recipient wallet first and send rescued assets there. Do not send assets back to a compromised address.
+It is best to create a new wallet for the safe address first and send rescued assets there. Do not send assets back to a compromised address.
 
 ## Simulation Is Not a Guarantee
 
@@ -81,32 +81,32 @@ It is better to spend time checking than to send the wrong transaction.
 
 ## Check the Final Send Screen
 
-Before the TX Sender step, review:
+Before you send, review:
 
-- action;
+- method;
 - network;
-- donor address;
-- recipient;
+- gas wallet address;
+- safe address;
 - tokens or NFTs;
 - gas/funding summary;
 - simulation result;
 - service fee, if present;
 - transaction plan expiry.
 
-If you changed network, recipient, amount, keys, or action after simulation, rebuild and simulate again.
+If you go back and change the network, the safe address, an amount, the wallets or the method, the site discards the prepared rescue and prepares it again on **Check**, where you run the simulation again. Read the new result before you send.
 
 ## After Finishing
 
 After a successful rescue:
 
 - Save the tx hash
-- Check the recipient balance
-- Withdraw leftover funds from the donor
+- Check the safe address balance
+- Withdraw leftover funds from the gas wallet
 - Clear browser data if you used someone else's device
 - Do not keep using a compromised private key
 
 ## Next
 
-- [Donor Wallet](/en/donor-wallet) — why gas needs a separate wallet.
+- [Gas Wallet](/en/donor-wallet) — why gas needs a separate wallet.
 - [Simulation, Funding, and Sending](/en/simulation-funding-sending) — what to check on the final steps.
 - [How Your Wallet Was Compromised](/en/wallet-compromised) — why the old address can never be reused.

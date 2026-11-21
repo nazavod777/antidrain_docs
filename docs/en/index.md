@@ -7,17 +7,17 @@ description: Overview of AntiDrain's capabilities and core safety rules for prep
 
 AntiDrain is a website for manually preparing EVM wallet rescue flows.
 
-In simple words: the site helps you build a transaction, simulate it, calculate donor funding, and send the reviewed flow. It can help with asset rescue, EIP-7702 delegation removal, permit-based token transfers, custom transaction batches, and supported DeBank withdrawal flows.
+In simple words: the site prepares a rescue transaction, simulates it, calculates how much the gas wallet needs, and sends the reviewed rescue. It can help with moving tokens, NFTs and coins, EIP-7702 delegation removal, permit-based token transfers, and supported DeBank withdrawals.
 
-If you are new to web3 rescue, start with [If You Are New and Your Wallet Is at Risk](/en/beginner-guide). It explains the workflow in plain language before the more detailed pages.
+If you are new to web3 rescue, start with [If You Are New and Your Wallet Was Compromised](/en/beginner-guide). It explains the workflow in plain language before the more detailed pages.
 
 ## What the Site Does
 
-- Create or import a donor wallet
-- Help you choose a rescue action
-- Build the transaction payload
-- Show a simulation result
-- Calculate how much funding the donor needs
+- Find what a compromised wallet holds, when you ask
+- Help you choose a rescue method
+- Create or import a gas wallet
+- Prepare the transaction and show a simulation result
+- Calculate how much the gas wallet needs
 - Send the transaction through the selected network and RPC
 - Show logs and the final result
 
@@ -40,37 +40,37 @@ If you are new to web3 rescue, start with [If You Are New and Your Wallet Is at 
 Always check everything before sending:
 
 - Network
-- Recipient address
-- Donor address
+- Safe address
+- Gas wallet address
 - Wallet addresses you add
 - Simulation result
 - Gas and fee amount
 - Final send screen
 
-If you do not understand what the selected action does, do not send the transaction.
+If you do not understand what the selected method does, do not send the transaction.
 
 :::
 
 ## Minimal Rescue Shape
 
-1. Prepare a new safe recipient address.
+1. Prepare a new wallet for your safe address.
 2. Open the workspace: `https://antidrain.me/workspace`.
 3. Select the network where the assets are.
-4. Create a separate donor wallet.
-5. Choose an action.
-6. Build the transaction.
-7. Run simulation.
-8. Fund the donor only with the amount shown by the site.
-9. Send the transaction.
-10. Check the tx hash and recipient balance.
+4. Add the compromised wallets.
+5. Choose what to rescue and the method.
+6. Enter the safe address.
+7. Create a separate gas wallet.
+8. Let the **Check** step prepare the rescue, then run the simulation.
+9. Top up the gas wallet only with the amount shown by the site, then send.
+10. Check the tx hash and the safe address balance.
 
-Do not rush. In a rescue flow, the correct network, correct recipient, and clear simulation result matter more than clicking quickly.
+Do not rush. In a rescue flow, the correct network, correct safe address, and clear simulation result matter more than clicking quickly.
 
 ## What It Costs
 
-On top of network gas, the site takes a fee out of the rescued amount: up to 20% of each token or native withdrawal. Some actions are charged at $5 per unit instead of a percentage — an NFT transfer, for example.
+On top of network gas, the site takes a fee out of the rescued amount: up to 20% of each token or native withdrawal. Some transfers are charged at $5 per unit instead of a percentage — an NFT transfer, for example.
 
-The percentage is the most taken from one transfer, not a bill for the whole rescue, and the amounts beside it are calculated rather than measured — a token that keeps a cut of its own transfers delivers less. The fee is visible before sending, on the Fund Donor step. Every case is covered on [Service Fees](/en/service-fees).
+The percentage is the most taken from one transfer, not a bill for the whole rescue, and the amounts beside it are calculated rather than measured — a token that keeps a cut of its own transfers delivers less. The fee is visible before sending, when you top up the gas wallet on the last step. Every case is covered on [Service Fees](/en/service-fees).
 
 ## Next
 

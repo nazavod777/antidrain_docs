@@ -44,7 +44,7 @@
     },
     {
       "id": "novyy-koshelek-poluchatel",
-      "text": "Новый кошелёк-получатель"
+      "text": "Кошелёк для безопасного адреса"
     },
     {
       "id": "kak-uznat-v-kakoy-seti-aktivy",
@@ -86,7 +86,7 @@
     },
     {
       "id": "skomprometirovannyy-koshelek",
-      "text": "Скомпрометированный кошелёк"
+      "text": "Взломанный кошелёк"
     },
     {
       "id": "dreyner-drainer",
@@ -94,11 +94,11 @@
     },
     {
       "id": "poluchatel-recipient",
-      "text": "Получатель (recipient)"
+      "text": "Безопасный адрес"
     },
     {
       "id": "koshelek-donor-donor",
-      "text": "Кошелёк-донор (donor)"
+      "text": "Кошелёк для газа"
     },
     {
       "id": "set-i-tranzaktsii",
@@ -138,7 +138,11 @@
     },
     {
       "id": "broadcast",
-      "text": "broadcast"
+      "text": "Отправка в сеть (broadcast)"
+    },
+    {
+      "id": "neobratimaya-tranzaktsiya",
+      "text": "Необратимая транзакция"
     },
     {
       "id": "tx-hash",
@@ -177,8 +181,16 @@
       "text": "Термины AntiDrain"
     },
     {
+      "id": "sposob-spaseniya",
+      "text": "Способ спасения"
+    },
+    {
+      "id": "dobavleno-vruchnuyu",
+      "text": "Добавлено вручную"
+    },
+    {
       "id": "bundler",
-      "text": "Bundler"
+      "text": "Бандлер (Bundler)"
     },
     {
       "id": "vyhod-iz-pula-pool-exit",
@@ -246,7 +258,7 @@
     },
     {
       "id": "the-new-recipient-wallet",
-      "text": "The New Recipient Wallet"
+      "text": "The Wallet for Your Safe Address"
     },
     {
       "id": "how-to-find-which-network-holds-your-assets",
@@ -296,11 +308,11 @@
     },
     {
       "id": "recipient",
-      "text": "Recipient"
+      "text": "Safe address"
     },
     {
       "id": "donor-wallet",
-      "text": "Donor wallet"
+      "text": "Gas wallet"
     },
     {
       "id": "networks-and-transactions",
@@ -343,6 +355,10 @@
       "text": "Broadcast"
     },
     {
+      "id": "permanent-transaction",
+      "text": "Permanent transaction"
+    },
+    {
       "id": "tx-hash",
       "text": "Tx hash"
     },
@@ -377,6 +393,14 @@
     {
       "id": "antidrain-terms",
       "text": "AntiDrain Terms"
+    },
+    {
+      "id": "rescue-method",
+      "text": "Rescue method"
+    },
+    {
+      "id": "added-by-hand",
+      "text": "Added by hand"
     },
     {
       "id": "bundler",
