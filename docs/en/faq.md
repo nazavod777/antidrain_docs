@@ -79,7 +79,7 @@ It is the connection to the network. Through RPC, the site reads balances, check
 
 ## What if I have a tx hash but the UI shows an error?
 
-Check the tx hash in an explorer. Sometimes the transaction was already sent, but the UI or RPC could not wait for confirmation.
+Check the tx hash in an explorer. Sometimes the transaction was already sent, but the UI or RPC could not wait for confirmation. If the card shows two hashes, look up both — see [When the RPC Answers With a Different Hash](/en/simulation-funding-sending#when-the-rpc-answers-with-a-different-hash).
 
 ## What if I am not sure?
 

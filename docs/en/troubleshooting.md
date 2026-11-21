@@ -189,6 +189,8 @@ Two things are possible:
 
 Do not send again until you understand what happened to the first tx hash. If the network rejected it, **Retry — Back to Check** takes you back to **Check**, where the plan is prepared again — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
 
+One card looks like this and is not a failure: **Sent — Status Unconfirmed** with two hashes on it, **TX Hash** and **Hash the RPC answered with**. The RPC answered your send with a different number, and either one may still be your transaction. Look up both in an explorer before you do anything else — [When the RPC Answers With a Different Hash](/en/simulation-funding-sending#when-the-rpc-answers-with-a-different-hash) says what to do in each case.
+
 ## Some Saved Data Was Removed
 
 The workspace shows a box titled **Some Saved Data Was Removed**, with a list of what it was. Each

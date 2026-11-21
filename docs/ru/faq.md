@@ -79,7 +79,7 @@ description: Ответы на частые вопросы о работе AntiD
 
 ## Что делать, если tx hash есть, а интерфейс показывает ошибку? {#chto-delat-esli-tx-hash-est-a-ui-pokazyvaet-oshibku}
 
-Проверьте tx hash в [эксплорере](/ru/glossary#eksplorer-explorer). Иногда транзакция уже отправлена, но интерфейс или RPC не смогли дождаться подтверждения.
+Проверьте tx hash в [эксплорере](/ru/glossary#eksplorer-explorer). Иногда транзакция уже отправлена, но интерфейс или RPC не смогли дождаться подтверждения. Если в карточке два хеша, проверьте оба — см. [«Когда RPC отвечает другим хешем»](/ru/simulation-funding-sending#kogda-rpc-otvechaet-drugim-heshem).
 
 ## Что делать, если я не уверен?
 

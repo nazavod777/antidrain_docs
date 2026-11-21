@@ -196,7 +196,32 @@ Before pressing **Send Transaction**, check:
 
 After sending, wait for the tx hash and final status.
 
-Once the transaction is confirmed, the send controls also offer **Erase gas wallet**, which retires the gas wallet and reloads the page — see [How to Erase the Gas Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described next.
+Once the transaction is confirmed, the send controls also offer **Erase gas wallet**, which retires the gas wallet and reloads the page — see [How to Erase the Gas Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described below.
+
+### When the RPC Answers With a Different Hash
+
+Every transaction has its own number, the [tx hash](/en/glossary#tx-hash), and the site knows it before the transaction leaves this browser: it follows from what was signed. The [RPC](/en/glossary#rpc) — the server the site sends the transaction through — normally answers with that same number. Once in a while it answers with a different one.
+
+That does not mean the send failed. The RPC took the transaction, so the site treats it as sent and watches for it under both numbers. The transaction log says so: *The RPC answered with a different transaction hash. Both hashes are being watched — do not send again until one of them is confirmed.*
+
+While the site is watching:
+
+- **Wait, and do not send again.** The send button reads **Sending…** and **Retry — Back to Check** is greyed out. Either number may still turn out to be your transaction, and a second send would pay for gas twice.
+- **The RPC's number counts only once the network shows it is this very transaction** — sent from the same wallet, at the same place in its queue, with the same contents. If the network shows that the number belongs to some other transaction, the site stops watching it for good, and the log says: *The other hash the RPC gave belongs to a different transaction, so it is ignored. Only this transaction's own hash is being watched now.*
+
+If either number gets into a block, the send ends the way any other send does, and nothing about it is different from then on.
+
+If the site's wait for a confirmation runs out and neither number is confirmed, a card titled **Sent — Status Unconfirmed** appears. It reads: *The transaction was sent, but the RPC answered with a different hash than this transaction's own, and neither has been confirmed yet. Either one may still be mined: look up both hashes in a block explorer before sending again.* Below that are both numbers, each with its own copy button: **TX Hash** is the transaction's own number, and **Hash the RPC answered with** is the other one.
+
+What to do then:
+
+1. Copy each number with the button beside it — the second button is **Copy the hash the RPC answered with** — and look both up in an [explorer](/en/glossary#explorer) for this network.
+2. If the explorer shows a transaction under either number, your rescue was sent. Do not send it again: read what the explorer says about it, and check the balance of the safe address.
+3. If it shows neither, the transaction may still be waiting in the queue. Read the line under the send buttons: the site checks the network again on its own and says which case this is — see [Sent, but Not in a Block Yet](#sent-but-not-in-a-block-yet).
+
+**Retry — Back to Check** works again once the card appears. Do not press it before you have looked up both numbers and read that line: a second rescue sent while the first can still land waits behind it in the queue, and you pay for both.
+
+If the site found that the RPC's number belongs to another transaction, the card shows only **TX Hash**, and its text says why: *The transaction was sent. The RPC answered with a hash that belongs to a different transaction, so that hash was ignored. This transaction's own hash has not been confirmed yet and may still be mined: look it up in a block explorer before sending again.* Look up that one number the same way.
 
 ## After Sending: Is the Transaction Permanent?
 
