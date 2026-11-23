@@ -729,27 +729,29 @@ export const collectFocusRingSample = (regionSelector, stops = []) => {
  * after Tab, so a control whose `outline-color` eased in was measured mid-way — the colour it passes
  * through, not the one it keeps.
  *
- * Only what can move the ring is waited for: the control's own running animations and transitions
- * of `outline*` or `box-shadow`. Waiting for every animation on the control and its ancestors held
- * the walk to the deadline for a paused decorative animation on the header, whose `finished` never
- * comes, and failed a ring that was right. A paused animation is not waited for either: it holds its
- * value, and that value is what is on screen. When the running ones end, the control is looked at
- * again — at once, and one frame later — because a transition can start the moment another ends: the
- * wait used to return while the second of two chained transitions was running, and read its colour.
- * `getAnimations()` flushes style first, so a transition Tab just started is already in the list.
+ * What is waited for is every running, finite animation and transition on the control and on its
+ * ancestors. Not only `outline*` and `box-shadow`: a ring drawn in `currentColor` moves with a
+ * transition of `color`, on the control or on an ancestor it inherits from, and a filter by property
+ * name read such a ring mid-way and failed it. Not a paused one: it holds its value, and that value
+ * is what is on screen — waiting for a paused decorative animation on the header held the walk to
+ * the deadline. Not an infinite one: it never finishes, and a ring that loops forever has no rest to
+ * wait for. Not one on a pseudo-element, which the ring is not drawn from. When the running ones end,
+ * the control is looked at again — at once, and one frame later — because a transition can start the
+ * moment another ends: the wait used to return while the second of two chained transitions was
+ * running, and read its colour. `getAnimations()` flushes style first, so a transition Tab just
+ * started is already in the list.
  */
 export const settleFocusedAnimations = async (deadlineMs) => {
   const element = document.activeElement
   if (!element) return true
-  const RING_PROPERTY = /^(outline|boxShadow)/
-  const camel = (name) => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
-  const movesRing = (animation) => {
-    const frames = animation.effect?.getKeyframes?.() ?? []
-    const properties = frames.flatMap((frame) => Object.keys(frame))
-    if (animation.transitionProperty) properties.push(animation.transitionProperty)
-    return properties.some((property) => RING_PROPERTY.test(camel(property)))
+  const shapesRing = (animation) => {
+    const effect = animation.effect
+    const target = effect?.target
+    if (!target || effect.pseudoElement || animation.playState !== 'running') return false
+    if (target !== element && !target.contains(element)) return false
+    return Number.isFinite(effect.getComputedTiming?.().endTime ?? Infinity)
   }
-  const ringAnimations = () => element.getAnimations().filter((animation) => animation.playState === 'running' && movesRing(animation))
+  const running = () => document.getAnimations().filter(shapesRing)
   const deadline = performance.now() + deadlineMs
   // `true` when `promise` settles first, `false` when the deadline does.
   const beforeDeadline = async (promise) => {
@@ -764,13 +766,13 @@ export const settleFocusedAnimations = async (deadlineMs) => {
     }
   }
   for (;;) {
-    const running = ringAnimations()
-    if (running.length > 0) {
-      if (!(await beforeDeadline(Promise.all(running.map((animation) => animation.finished.catch(() => null)))))) return false
+    const now = running()
+    if (now.length > 0) {
+      if (!(await beforeDeadline(Promise.all(now.map((animation) => animation.finished.catch(() => null)))))) return false
       continue
     }
     if (!(await beforeDeadline(new Promise((resolve) => requestAnimationFrame(() => resolve()))))) return false
-    if (ringAnimations().length === 0) return true
+    if (running().length === 0) return true
   }
 }
 
@@ -2445,16 +2447,37 @@ function selfTestFocusRingVerdict() {
 }
 
 /**
- * The settle wait, against a stand-in control: what moves its ring is waited for, a follow-up
- * transition included; what cannot — a paused animation, one of another property — is not; and one
+ * The settle wait, against a stand-in document: what can move the ring is waited for — a transition
+ * of any property on the control or an ancestor, a follow-up transition included; what cannot is
+ * not — a paused or infinite animation, one on a pseudo-element or on an unrelated element; and one
  * that never ends returns `false` at the deadline instead of hanging the walk. Judged by what the
  * wait did, never by how long it took: a test that timed it failed whenever the machine paused the
  * process, which says nothing about the wait. A frame is the next turn of the event loop here.
  */
 async function selfTestSettleFocusedAnimations() {
+  // Each stand-in element answers getAnimations() for itself, as Element.getAnimations() does.
+  let live = []
+  const element = (contains) => {
+    const made = { contains: (node) => node === made || contains(node) }
+    made.getAnimations = () => live.filter((item) => item.effect.target === made && !item.effect.pseudoElement)
+    return made
+  }
+  const focused = element(() => false)
+  const ancestor = element((node) => node === focused)
+  const unrelated = element(() => false)
   // As in a browser, an animation whose `finished` resolved is finished, and getAnimations() drops it.
-  const animation = (playState, keyframe, finished, extra = {}) => {
-    const made = { playState, effect: { getKeyframes: () => (keyframe ? [{ offset: 0, ...keyframe }] : []) }, finished, ...extra }
+  const animation = ({ target = focused, playState = 'running', property = 'outline-color', endTime = 250, pseudoElement = null, finished }) => {
+    const made = {
+      playState,
+      transitionProperty: property,
+      effect: {
+        target,
+        pseudoElement,
+        getComputedTiming: () => ({ endTime }),
+        getKeyframes: () => [{ offset: 0, [property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())]: 'initial' }],
+      },
+      finished,
+    }
     finished?.then(() => { made.playState = 'finished' })
     return made
   }
@@ -2467,9 +2490,9 @@ async function selfTestSettleFocusedAnimations() {
     return state
   }
   // Never ends, and records whether the wait so much as looked at it.
-  const watched = () => {
+  const watched = (options) => {
     const state = { awaited: false }
-    state.animation = (playState, keyframe) => Object.defineProperty(animation(playState, keyframe), 'finished', {
+    state.animation = Object.defineProperty(animation(options), 'finished', {
       get: () => { state.awaited = true; return new Promise(() => {}) },
     })
     return state
@@ -2477,9 +2500,11 @@ async function selfTestSettleFocusedAnimations() {
   // Far beyond what any case here takes, so only the endless case ever meets a deadline: under a
   // stall of 550ms on every callback the chained case runs for seconds, and must not fail for it.
   const UNREACHED_DEADLINE_MS = 30_000
-  const withControl = async (animations, deadlineMs = UNREACHED_DEADLINE_MS) => {
+  const withDocument = async (animations, deadlineMs = UNREACHED_DEADLINE_MS) => {
     const saved = { document: globalThis.document, requestAnimationFrame: globalThis.requestAnimationFrame }
-    globalThis.document = { activeElement: { getAnimations: () => animations.filter((item) => item.playState !== 'finished') } }
+    const unfinished = () => animations.filter((item) => item.playState !== 'finished')
+    globalThis.document = { activeElement: focused, getAnimations: unfinished }
+    live = { filter: (keep) => unfinished().filter(keep) }
     globalThis.requestAnimationFrame = (callback) => setImmediate(callback)
     try {
       return await settleFocusedAnimations(deadlineMs)
@@ -2491,14 +2516,16 @@ async function selfTestSettleFocusedAnimations() {
     throw new Error(`Layout check self-test failed: ${description} — ${JSON.stringify(detail)}`)
   }
 
-  for (const [keyframe, extra, description] of [
-    [{ outlineColor: 'rgb(170, 0, 0)' }, {}, 'an outline-color transition'],
-    [{ boxShadow: '0 0 0 2px red' }, {}, 'a box-shadow ring'],
-    [null, { transitionProperty: 'outline-offset' }, 'a transition known only by its property'],
+  for (const [options, description] of [
+    [{}, 'an outline-color transition on the control'],
+    [{ property: 'box-shadow' }, 'a box-shadow ring on the control'],
+    // Codex's probe: `outline-color: currentColor` and `transition: color 250ms` on the control.
+    [{ property: 'color' }, 'a color transition on a control whose ring is currentColor'],
+    [{ target: ancestor, property: 'color' }, 'a color transition on an ancestor the ring inherits from'],
   ]) {
     const ring = ending()
-    const settled = await withControl([animation('running', keyframe, ring.finished, extra)])
-    if (settled !== true || !ring.ended) fail(`${description} on the focused control was not waited for`, { settled, ended: ring.ended })
+    const settled = await withDocument([animation({ ...options, finished: ring.finished })])
+    if (settled !== true || !ring.ended) fail(`${description} was not waited for`, { settled, ended: ring.ended })
   }
 
   // The second of two chained transitions starts a turn after the first ends — as one started from a
@@ -2506,26 +2533,29 @@ async function selfTestSettleFocusedAnimations() {
   const animations = []
   const first = ending()
   let second
-  animations.push(animation('running', { outlineColor: 'rgb(170, 0, 0)' }, first.finished))
+  animations.push(animation({ finished: first.finished }))
   first.finished.then(() => setImmediate(() => {
     second = ending()
-    animations.push(animation('running', { outlineColor: 'rgb(187, 0, 0)' }, second.finished))
+    animations.push(animation({ finished: second.finished }))
   }))
-  const chained = await withControl(animations)
+  const chained = await withDocument(animations)
   if (chained !== true || !second?.ended) fail('the second of two chained transitions was not waited for', { settled: chained, ended: second?.ended ?? 'not started' })
 
-  for (const [playState, keyframe, description] of [
-    ['paused', { backgroundPosition: '1px' }, 'a paused decorative animation'],
-    ['paused', { outlineColor: 'rgb(170, 0, 0)' }, 'a paused ring animation, which holds its value'],
-    ['running', { opacity: '0.5' }, 'a running animation of another property'],
+  for (const [options, description] of [
+    [{ target: ancestor, playState: 'paused', property: 'background-position', endTime: Infinity }, 'a paused decorative animation on the header'],
+    [{ playState: 'paused' }, 'a paused ring animation, which holds its value,'],
+    [{ endTime: Infinity, property: 'opacity' }, 'an infinite animation on the control'],
+    [{ target: ancestor, endTime: Infinity, property: 'background-position' }, 'an infinite animation on an ancestor'],
+    [{ pseudoElement: '::after' }, 'an animation on the control\'s pseudo-element'],
+    [{ target: unrelated }, 'an animation on an unrelated element'],
   ]) {
-    const other = watched()
-    const settled = await withControl([other.animation(playState, keyframe)])
+    const other = watched(options)
+    const settled = await withDocument([other.animation])
     if (settled !== true || other.awaited) fail(`${description} held the walk`, { settled, awaited: other.awaited })
   }
 
-  const endless = await withControl([animation('running', { outlineColor: 'rgb(170, 0, 0)' }, new Promise(() => {}))], 80)
-  if (endless !== false) fail('a ring transition that never ends did not stop at the deadline', { settled: endless })
+  const endless = await withDocument([animation({ finished: new Promise(() => {}) })], 80)
+  if (endless !== false) fail('a finite ring transition that never ends did not stop at the deadline', { settled: endless })
 }
 
 function expectFailure(handler, expectedFragment, description) {
