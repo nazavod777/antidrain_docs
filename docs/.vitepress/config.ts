@@ -16,7 +16,7 @@ import {
   type ChromeLabels,
 } from './chromeLabels'
 import { slugify } from './slugify'
-import { readPageColour } from './scripts/check-contrast.mjs'
+import { THEME_FILES, readPageColour } from './scripts/check-contrast.mjs'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
 
 const SITE = 'https://docs.antidrain.me'
@@ -65,11 +65,14 @@ const rewrites = Object.fromEntries(
  * The browser's own chrome — the mobile address bar — painted in the page colour. Read from the
  * vendored tokens rather than written here: this used to be a literal of the pre-V1 page colour,
  * `#0a0a0f`, and it stayed that while tokens.css moved to V1 underneath it. Read by check:contrast's
- * own CSS reader — comments stripped, the top-level `:root` blocks merged, `@media` skipped — so the
+ * own CSS reader over the theme files it reads — comments stripped, the top-level `:root` blocks
+ * merged in import order, `@media` skipped, aliases followed from one file into another — so the
  * value is the dark default theme's, not a `--color-bg-primary: #…` quoted in a comment and not the
  * forced-colours remap, which says `Canvas` and is no colour a browser chrome can take.
  */
-const PAGE_COLOUR = readPageColour(readFileSync(new URL('./theme/tokens.css', import.meta.url), 'utf8'))
+const PAGE_COLOUR = readPageColour(
+  Object.fromEntries(THEME_FILES.map((file) => [file, readFileSync(new URL(`./theme/${file}`, import.meta.url), 'utf8')])),
+)
 
 type MarkdownIt = Parameters<NonNullable<MarkdownOptions['config']>>[0]
 

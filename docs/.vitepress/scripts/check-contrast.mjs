@@ -484,16 +484,20 @@ export const assertContrast = ({ tokens }) => {
 }
 
 /**
- * The page colour of the default (dark) theme, as tokens.css declares it: `--color-bg-primary` in
- * the merged top-level `:root` blocks, aliases followed, as six-digit hex. config.ts paints the
- * browser's own chrome (`theme-color`) with it. Read the way this file reads every token — comments
- * gone, `@media` blocks skipped, whitespace around the colon and the value allowed — because a
- * pattern match on the raw text took the first `--color-bg-primary: #…` it saw, a comment included,
- * and missed a declaration written `--color-bg-primary : #0c0d10 ;`.
+ * The page colour of the default (dark) theme: `--color-bg-primary` in the dark palette this check
+ * measures — the top-level `:root` blocks of every theme file merged in import order, aliases
+ * followed across files — as six-digit hex. `sources` maps each of THEME_FILES to its text.
+ * config.ts paints the browser's own chrome (`theme-color`) with it. Read the way this file reads
+ * every token — comments gone, `@media` blocks skipped, whitespace around the colon and the value
+ * allowed — because a pattern match on the raw text took the first `--color-bg-primary: #…` it saw,
+ * a comment included, and missed a declaration written `--color-bg-primary : #0c0d10 ;`. And read
+ * from all three files, because tokens.css alone failed the build on a value the browser resolves:
+ * `var(--vp-c-bg-alt)`, declared in vp-bridge.css. It fails only when the value is truly not there —
+ * undeclared in every file, or not a hex colour at the end of its chain.
  */
-export const readPageColour = (css, whence = 'tokens.css') => {
-  const { hex, error } = readColour(readDeclarations(css, DARK_SELECTOR, whence), 'color-bg-primary')
-  if (error) throw new Error(`${whence}: ${error}`)
+export const readPageColour = (sources) => {
+  const { hex, error } = readColour(readThemePalettes(sources).dark, 'color-bg-primary')
+  if (error) throw new Error(`the page colour for theme-color, read from ${THEME_FILES.join(', ')}: ${error}`)
   return hex
 }
 
@@ -587,18 +591,23 @@ function runSelfTest() {
     throw new Error(`Contrast check self-test failed: a comment opener inside a string was read as a comment — ${JSON.stringify(quoted)}`)
   }
   // The page colour config.ts paints the browser chrome with — the two inputs that fooled the
-  // pattern match it replaced, an alias, a value only inside @media, and one that is not hex.
-  for (const [css, want, description] of [
-    ['/* Example: --color-bg-primary: #abcdef; */\n:root { --color-bg-primary: #0c0d10; }', '#0c0d10', 'a declaration quoted in a comment above the live one'],
-    [':root {\n  --color-bg-primary : #0c0d10 ;\n}', '#0c0d10', 'whitespace around the colon and the value'],
-    [':root { --color-bg-primary: var(--page); --page: #101112; }', '#101112', 'an alias'],
-    [':root { --color-bg-primary: #0c0d10; }\n@media (forced-colors: active) { :root { --color-bg-primary: #ffffff; } }', '#0c0d10', 'a forced-colours override'],
+  // pattern match it replaced, an alias within a file and one into another theme file, a later
+  // `:root` block, a value only inside @media — and the two cases where there is truly none.
+  const theme = (tokens, bridge = ':root {}') => ({ 'tokens.css': tokens, 'light.css': ':root:not(.dark) {}', 'vp-bridge.css': bridge })
+  for (const [sources, want, description] of [
+    [theme('/* Example: --color-bg-primary: #abcdef; */\n:root { --color-bg-primary: #0c0d10; }'), '#0c0d10', 'a declaration quoted in a comment above the live one'],
+    [theme(':root {\n  --color-bg-primary : #0c0d10 ;\n}'), '#0c0d10', 'whitespace around the colon and the value'],
+    [theme(':root { --color-bg-primary: var(--page); --page: #101112; }'), '#101112', 'an alias'],
+    [theme(':root { --color-bg-secondary: #0c0d10; --color-bg-primary: #ffffff; }\n:root { --color-bg-primary: var(--vp-c-bg-alt); }', ':root { --vp-c-bg-alt: var(--color-bg-secondary); }'), '#0c0d10', 'an alias into vp-bridge.css'],
+    [theme(':root { --color-bg-primary: #0c0d10; }\n:root { --color-bg-primary: #0c0d11; }'), '#0c0d11', 'a later :root block'],
+    [theme(':root { --color-bg-primary: #0c0d10; }\n@media (forced-colors: active) { :root { --color-bg-primary: #ffffff; } }'), '#0c0d10', 'a forced-colours override'],
   ]) {
-    const read = readPageColour(css, 'fixture')
+    const read = readPageColour(sources)
     if (read !== want) throw new Error(`Contrast check self-test failed: readPageColour read ${read} from ${description}, not ${want}`)
   }
-  expectFailure(() => readPageColour(':root { --color-bg-primary: Canvas; }', 'fixture'), 'write it as six-digit hex', 'a page colour that is no hex')
-  expectFailure(() => readPageColour(':root { --color-text: #ffffff; }', 'fixture'), '--color-bg-primary is not declared', 'a sheet with no page colour')
+  expectFailure(() => readPageColour(theme(':root { --color-bg-primary: Canvas; }')), 'write it as six-digit hex', 'a page colour that is no hex')
+  expectFailure(() => readPageColour(theme(':root { --color-text: #ffffff; }')), '--color-bg-primary is not declared', 'theme files with no page colour')
+  expectFailure(() => readPageColour(theme(':root { --color-bg-primary: var(--vp-c-bg-alt); }')), 'ends at --vp-c-bg-alt, which is not declared', 'an alias declared in no theme file')
   expectFailure(
     () => readDeclarations('.something {}', ':root', 'fixture'),
     ':root not found in fixture',
