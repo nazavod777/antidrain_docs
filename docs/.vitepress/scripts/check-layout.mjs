@@ -395,6 +395,54 @@ export const untranslatedLabelProblems = (labels) => {
 }
 
 /**
+ * The text the header and the footer render — the bar, the CTA in it, the footer's links — with
+ * the language each is in. Read as rendered text rather than as what is visible at this width: the
+ * header CTA is hidden below 768px and the footer behind every sidebar, and a wrong name there is
+ * still the name the next width or page shows. Self-contained, because it is handed to the page.
+ */
+export const collectChromeText = () =>
+  [...document.querySelectorAll('.VPNav, .VPFooter')].map((region) => {
+    // Text node by text node, so two blocks with no space between them ("…affiliate" then
+    // "AntiDrain") do not run together into one word that no boundary can find.
+    const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT)
+    const parts = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent)
+    return {
+      region: region.classList.contains('VPFooter') ? 'footer' : 'header',
+      text: parts.join(' ').replace(/\s+/g, ' ').trim(),
+      lang: region.closest('[lang]')?.getAttribute('lang') ?? '',
+    }
+  })
+
+/**
+ * The header and the footer name two places in the product, and they name them as the site does
+ * (`nav.workspace`, `nav.referral`, `notFound.openWorkspace` in its translation catalogs): "Рабочая
+ * область" and "Партнёрская программа" in Russian, "Workspace" and "Affiliate Program" in English.
+ * The docs had a name of their own for both — "Открыть workspace" and "workspace · affiliate" on
+ * every Russian page, "Open workspace" and "workspace · affiliate" on every English one. So a
+ * Russian chrome may not hold either Latin word at all, and an English one may not hold them in
+ * lower case, which is how the docs' own name was written and the site's never is.
+ */
+const PLACE_WORDS_IN_LATIN = /\b(workspace|affiliate)\b/gi
+const PLACE_WORDS_LOWER_CASE = /\b(workspace|affiliate)\b/g
+
+export const chromePlaceNameProblems = (regions) => {
+  const problems = []
+  for (const { region, text, lang } of regions) {
+    const russian = /^ru\b/i.test(lang)
+    const found = text.match(russian ? PLACE_WORDS_IN_LATIN : PLACE_WORDS_LOWER_CASE)
+    if (!found) continue
+    const words = [...new Set(found)].map((word) => `"${word}"`).join(', ')
+    problems.push(
+      russian
+        ? `the ${region} names ${words} in Latin on a Russian page — the site says «Рабочая область» / «Партнёрская программа»: "${text.slice(0, 120)}"`
+        : `the ${region} names ${words} in lower case — the site says "Workspace" / "Affiliate Program": "${text.slice(0, 120)}"`,
+    )
+  }
+  return problems
+}
+
+/**
  * The focused element's ring, read in the page. Self-contained, because it is handed to the page by
  * source. `null` when nothing but the body has focus.
  *
@@ -1330,12 +1378,13 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
 
     // What the page announces does not depend on the palette, and the two axe widths render both the
     // narrow header (hamburger) and the wide one (menu, flyout), so one theme at those two widths sees
-    // every heading and every chrome label on every page.
+    // every heading, every chrome label and the header's and footer's place names on every page.
     if (task.axe && theme === 'dark') {
       const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
       for (const problem of headingAnchorProblems(anchors)) fail(problem)
       const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
       for (const problem of untranslatedLabelProblems(labels)) fail(problem)
+      for (const problem of chromePlaceNameProblems(await page.evaluate(`(${collectChromeText})()`))) fail(problem)
     }
 
     for (const problem of consoleProblems) fail(problem)
@@ -1825,6 +1874,31 @@ function selfTestSpokenLabels() {
   ])
   if (twice.length !== 1 || !twice[0].includes('(2 times)')) {
     throw new Error(`Layout check self-test failed: two permalinks of one pattern were judged ${JSON.stringify(twice)}`)
+  }
+}
+
+/** The place-name verdict, on the header and footer text this repository rendered before the fix. */
+function selfTestChromePlaceNames() {
+  const clean = [
+    { region: 'header', lang: 'ru', text: 'AntiDrain Поиск Основная навигация Открыть рабочую область EN RU' },
+    { region: 'footer', lang: 'ru', text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain' },
+    { region: 'header', lang: 'en', text: 'AntiDrain Search Main Navigation Open Workspace EN RU' },
+    { region: 'footer', lang: 'en', text: 'antidrain.me · Workspace · Affiliate Program AntiDrain' },
+  ]
+  if (chromePlaceNameProblems(clean).length !== 0) {
+    throw new Error(`Layout check self-test failed: the site's names were judged ${JSON.stringify(chromePlaceNameProblems(clean))}`)
+  }
+  const cases = [
+    [{ region: 'header', lang: 'ru', text: 'Основная навигация Открыть workspace' }, 'header names "workspace" in Latin', 'the Russian CTA'],
+    [{ region: 'footer', lang: 'ru-RU', text: 'antidrain.me · workspace · affiliate' }, '"workspace", "affiliate" in Latin', 'the Russian footer'],
+    [{ region: 'header', lang: 'ru', text: 'Открыть Workspace' }, 'in Latin on a Russian page', 'a capitalised Latin word on a Russian page'],
+    [{ region: 'header', lang: 'en', text: 'Main Navigation Open workspace' }, 'header names "workspace" in lower case', 'the English CTA'],
+    [{ region: 'footer', lang: 'en', text: 'antidrain.me · workspace · affiliate' }, '"workspace", "affiliate" in lower case', 'the English footer'],
+  ]
+  for (const [region, fragment, description] of cases) {
+    if (!chromePlaceNameProblems([region]).some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(chromePlaceNameProblems([region]))}`)
+    }
   }
 }
 
@@ -2431,6 +2505,7 @@ async function runSelfTest() {
   selfTestFocusRingVerdict()
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
+  selfTestChromePlaceNames()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
   // CTA before and after the tokens.css fix — 3 while the label was lost, 241 once repaired — plus
@@ -2589,7 +2664,7 @@ async function main() {
   }
 
   console.log(summaryLine(selection, completed, concurrency))
-  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, no English label spoken on a Russian page.')
+  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, no English label spoken on a Russian page, the header and footer naming the product\'s places as the site does.')
   if (selection.withForcedColors) {
     const measured = tasks
       .map((task, index) => ({ task, samples: results[index]?.samples }))

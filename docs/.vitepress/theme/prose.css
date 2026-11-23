@@ -535,6 +535,16 @@
 /* .lang-toggle's own layout lives in LangToggle.vue, so it is not restated
    here — only VitePress-owned elements are styled from this file. */
 
+/* --- footer ------------------------------------------------------------- */
+/* The footer names the product's places as the site does, and "Affiliate
+   Program" / «Партнёрская программа» are two words: at 320px the line broke
+   inside the link, leaving "Program" alone under it. A name stays whole and the
+   line breaks between links instead. Only the root landing shows the footer;
+   VitePress hides it beside a sidebar. */
+.VPFooter .message a {
+  white-space: nowrap;
+}
+
 /* --- outline ------------------------------------------------------------ */
 .VPDocAsideOutline .outline-title {
   font-family: var(--font-mono);

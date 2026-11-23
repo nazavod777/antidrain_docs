@@ -141,6 +141,19 @@ belong to the product: `../antidrain_site/AGENTS.md` §4.
 - Keep a term in English only when it is literally an on-screen label. A term
   that has a Russian equivalent the product itself uses gets the Russian one.
 
+The header and the footer link to two places in the product and name them as
+the site does (`nav.workspace`, `nav.referral` and `notFound.openWorkspace`):
+
+| EN | RU |
+| --- | --- |
+| Open Workspace (the header button) | Открыть рабочую область |
+| Workspace | Рабочая область |
+| Affiliate Program | Партнёрская программа |
+
+They live once, in `PLACES` in `config.ts`. The docs used to have names of
+their own — "Open workspace" / «Открыть workspace», "workspace · affiliate" in
+both footers — and `check:layout` fails if either comes back.
+
 ### Theme chrome labels — what only a screen reader hears
 
 VitePress names its own chrome in English, and a Russian page used to announce

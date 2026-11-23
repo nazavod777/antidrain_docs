@@ -140,6 +140,25 @@ function localiseCodeCopyTitle(md: MarkdownIt) {
   }
 }
 
+/**
+ * The two places in the product the header and the footer link to, named as the site names them —
+ * copied from `src/constants/translations/` in antidrain_site, never written here: `nav.workspace`
+ * and `nav.referral` (appChrome.ts), and the CTA from `notFound.openWorkspace` (notFound.ts). The
+ * docs used to have names of their own, "Open workspace" / «Открыть workspace» and
+ * "workspace · affiliate" in both locales. `check:layout` fails on either coming back.
+ */
+const PLACES = {
+  en: { openWorkspace: 'Open Workspace', workspace: 'Workspace', referral: 'Affiliate Program' },
+  ru: { openWorkspace: 'Открыть рабочую область', workspace: 'Рабочая область', referral: 'Партнёрская программа' },
+} as const satisfies Record<Locale, Record<string, string>>
+
+const workspaceNav = (lang: Locale) => [{ text: PLACES[lang].openWorkspace, link: `${APP}/workspace` }]
+
+const footerFor = (lang: Locale) => ({
+  message: `<a href="${APP}">antidrain.me</a> · <a href="${APP}/workspace">${PLACES[lang].workspace}</a> · <a href="${APP}/affiliate">${PLACES[lang].referral}</a>`,
+  copyright: 'AntiDrain',
+})
+
 /** Describes the social card, not the page — see the head block below. */
 const OG_IMAGE_ALT = 'AntiDrain Docs — how to rescue assets from a compromised wallet.'
 
@@ -305,7 +324,8 @@ export default defineConfigWithTheme<DocsThemeConfig>({
       description: 'Документация по спасению EVM-кошельков с AntiDrain.',
       themeConfig: {
         sidebar: sidebar('ru'),
-        nav: [{ text: 'Открыть workspace', link: `${APP}/workspace` }],
+        nav: workspaceNav('ru'),
+        footer: footerFor('ru'),
         outline: { level: [2, 3], label: 'На этой странице' },
         docFooter: { prev: 'Предыдущая', next: 'Следующая' },
         sidebarMenuLabel: 'Разделы',
@@ -335,7 +355,7 @@ export default defineConfigWithTheme<DocsThemeConfig>({
       description: 'Documentation for AntiDrain EVM wallet rescue workflows.',
       themeConfig: {
         sidebar: sidebar('en'),
-        nav: [{ text: 'Open workspace', link: `${APP}/workspace` }],
+        nav: workspaceNav('en'),
         outline: { level: [2, 3], label: 'On this page' },
       },
     },
@@ -356,9 +376,8 @@ export default defineConfigWithTheme<DocsThemeConfig>({
       linkLabel: 'Go Home',
       linkText: 'Go Home',
     },
-    footer: {
-      message: `<a href="${APP}">antidrain.me</a> · <a href="${APP}/workspace">workspace</a> · <a href="${APP}/affiliate">affiliate</a>`,
-      copyright: 'AntiDrain',
-    },
+    // The root and `en` inherit this; `ru` overrides it. The root landing is the only page that
+    // shows a footer at all — VitePress hides it on every page with a sidebar.
+    footer: footerFor('en'),
   },
 })
