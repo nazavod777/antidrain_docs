@@ -295,7 +295,7 @@ export const RULES = [
   {
     prefix: "docs/.vitepress/chromeLabels.ts",
     scripts: ["check:layout", "build"],
-    why: "What a screen reader hears from VitePress's own chrome in each locale, the transform that wires five hardcoded English labels to it, and PLACES, the site's names for the two places the header and footer link to, which check-layout.mjs imports to read them against. Only a rendered page shows the result: check:layout reads every spoken label on every Russian page and every heading permalink's name, and the build itself fails when VitePress moved a label this file rewrites.",
+    why: "What a screen reader hears from VitePress's own chrome in each locale, the transform that wires five hardcoded English labels to it, PLACES, the site's names for the two places the header and footer link to, and SOCIAL_URLS, where the header's social links go — both of which check-layout.mjs imports, to read the names against and to require the keyboard walk to reach each social link. Only a rendered page shows the result: check:layout reads every spoken label on every Russian page and every heading permalink's name, and the build itself fails when VitePress moved a label this file rewrites.",
   },
   {
     prefix: "docs/.vitepress/config.ts",

@@ -9,6 +9,7 @@ import {
   RU_LANG_MENU_LABEL,
   RU_SEARCH_KEY_LABELS,
   SKIP_TO_CONTENT,
+  SOCIAL_URLS,
   chromeLabelsPlugin,
   localeOfSource,
   permalinkLabel,
@@ -155,8 +156,8 @@ const social = {
 }
 
 const socialLinks = [
-  { icon: { svg: `<svg viewBox="0 0 24 24"><path d="${social.telegram}"/></svg>` }, link: 'https://t.me/bio_nazavod', ariaLabel: 'Telegram' },
-  { icon: { svg: `<svg viewBox="0 0 24 24"><path d="${social.x}"/></svg>` }, link: 'https://x.com/nazavod777', ariaLabel: 'X' },
+  { icon: { svg: `<svg viewBox="0 0 24 24"><path d="${social.telegram}"/></svg>` }, link: SOCIAL_URLS.telegram, ariaLabel: 'Telegram' },
+  { icon: { svg: `<svg viewBox="0 0 24 24"><path d="${social.x}"/></svg>` }, link: SOCIAL_URLS.x, ariaLabel: 'X' },
 ]
 
 /**

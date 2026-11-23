@@ -37,6 +37,13 @@ export const PLACES = {
 /** Where each place lives, relative to APP. */
 export const PLACE_PATHS = { workspace: '/workspace', referral: '/affiliate' } as const
 
+/**
+ * Where the header's social links go. Here rather than in config.ts because check-layout.mjs needs
+ * them too: the keyboard walk must reach each link by its address — counted by class, Telegram
+ * reached stood in for X, which had left the Tab order.
+ */
+export const SOCIAL_URLS = { telegram: 'https://t.me/bio_nazavod', x: 'https://x.com/nazavod777' } as const
+
 /** The labels VitePress hardcodes, as `themeConfig.chromeLabels` — read by the transform below. */
 export interface ChromeLabels {
   /** The header's link list (`VPNavBarMenu`, visually hidden). */

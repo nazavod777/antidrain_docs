@@ -44,7 +44,7 @@ import { createRequire } from 'node:module'
 import { join, resolve, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ALL_PAGE_URLS, urlForPath } from '../pages.ts'
-import { APP, PLACES, PLACE_PATHS } from '../chromeLabels.ts'
+import { APP, PLACES, PLACE_PATHS, SOCIAL_URLS } from '../chromeLabels.ts'
 // The browser choice, and the refusal that goes with it, live in the card renderer — see the long
 // note on `launchCandidates` there for why this gate imports a generator rather than keeping a
 // second copy of the same decision. Importing it runs nothing: playwright is loaded inside its
@@ -197,7 +197,9 @@ const FOCUS_STOP = {
   cta: ['header button', '.VPNavBarMenu .VPNavBarMenuLink'],
   extra: ['"…" flyout', '.VPNavBarExtra .button'],
   appearance: ['theme switch', '.VPNavBarAppearance .VPSwitchAppearance'],
-  social: ['social link', '.VPNavBar .VPSocialLink'],
+  // One stop per link, by address: by class alone, reaching Telegram counted for X as well.
+  telegram: ['Telegram link', `.VPNavBarSocialLinks .VPSocialLink[href="${SOCIAL_URLS.telegram}"]`],
+  x: ['X link', `.VPNavBarSocialLinks .VPSocialLink[href="${SOCIAL_URLS.x}"]`],
   toggle: ['EN/RU toggle', 'a.lang-toggle'],
   hamburger: ['hamburger', '.VPNavBarHamburger'],
   localMenu: ['sidebar menu button', '.VPLocalNav .menu'],
@@ -213,7 +215,7 @@ const FOCUS_RING_SETTLE_MS = 5_000
 export const FOCUS_RING_STOPS = {
   390: ['skip', 'title', 'search', 'toggle', 'hamburger', 'localMenu', 'outline'].map((key) => FOCUS_STOP[key]),
   1024: ['skip', 'title', 'search', 'cta', 'extra', 'toggle', 'outline'].map((key) => FOCUS_STOP[key]),
-  1440: ['skip', 'title', 'search', 'cta', 'appearance', 'social', 'toggle'].map((key) => FOCUS_STOP[key]),
+  1440: ['skip', 'title', 'search', 'cta', 'appearance', 'telegram', 'x', 'toggle'].map((key) => FOCUS_STOP[key]),
 }
 
 /** WCAG 1.4.3: 4.5:1 for text, 3:1 for large text (24px, or 18.66px at weight 700 and up). */
@@ -2428,6 +2430,13 @@ function selfTestFocusRingVerdict() {
     if (missed.length !== required.length - 1) {
       throw new Error(`Layout check self-test failed: a search-only walk at ${width}px was judged ${JSON.stringify(missed)}`)
     }
+  }
+  // Each social link is its own stop: a walk that reached Telegram and not X — X out of the Tab
+  // order — fails by X's name, and only by it.
+  const wide = FOCUS_RING_STOPS[1440]
+  const withoutX = judge(wide.filter(([name]) => name !== 'X link').map(([name]) => ring({ stops: [name] })), wide).problems
+  if (withoutX.length !== 1 || !withoutX[0].includes('Tab never reached the X link')) {
+    throw new Error(`Layout check self-test failed: a 1440px walk that missed X was judged ${JSON.stringify(withoutX)}`)
   }
   expectFailure(() => judgeFocusRings([ring()], []), 'needs the controls the walk must reach', 'a walk with nothing required')
   if (!judge([ring({ settled: false })]).problems.some((problem) => problem.includes('still animating'))) {
