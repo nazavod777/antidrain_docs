@@ -323,7 +323,7 @@ export const isDrawnBorder = (style, width) =>
   style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
 
 /**
- * The page's address, whether the page has the article container at all, and every heading in it, with its permalink's
+ * The page's address and the base its links resolve against, whether the page has the article container at all, and every heading in it, with its permalink's
  * name — `null` when it has no permalink — and the text it shows. Read from the headings, not from
  * the permalinks: started from the links, a page whose permalinks all vanished (a renamed class, a
  * dropped plugin) read as an empty list and passed. Read in the page, so self-contained. The shown
@@ -331,6 +331,7 @@ export const isDrawnBorder = (style, width) =>
  */
 export const collectHeadingAnchors = () => ({
   page: location.href,
+  base: document.baseURI,
   container: document.querySelector('.vp-doc') !== null,
   headings: [...document.querySelectorAll('.vp-doc :is(h1, h2, h3, h4, h5, h6)')].map((heading) => {
     const anchor = heading.querySelector(':scope > a.header-anchor')
@@ -375,14 +376,17 @@ const withoutQuotes = (text) => text.replace(QUOTE_MARKS, '')
  */
 /**
  * The heading id a permalink leads to on `page`, percent-decoding included, or null when it leads off
- * the page or nowhere. Resolved against the page the way a click resolves it, so `#id`,
+ * the page or nowhere. Resolved the way a click resolves it — against the document's base, which a
+ * `<base>` element can move away from the page — and then compared with the page itself, so `#id`,
  * `/ru/quick-start/#id` and the full address all lead to the same heading: only `#id` used to count,
- * and a permalink written with the page's path — which opens the right fragment — was failed.
+ * and a permalink written with the page's path — which opens the right fragment — was failed. And
+ * resolved against the page instead of the base, `./#id` under `<base href="/en/">` was taken for a
+ * link on the Russian page while the browser opened the English one.
  */
-const fragmentOnPage = (href, page) => {
+const fragmentOnPage = (href, page, base = page) => {
   try {
     const here = new URL(page)
-    const target = new URL(href, here)
+    const target = new URL(href, base)
     const samePage = target.origin === here.origin && target.pathname === here.pathname && target.search === here.search
     return samePage && target.hash ? decodeURIComponent(target.hash.slice(1)) : null
   } catch {
@@ -390,7 +394,7 @@ const fragmentOnPage = (href, page) => {
   }
 }
 
-export const headingAnchorProblems = ({ page = 'about:blank', container, headings }, { article = true } = {}) => {
+export const headingAnchorProblems = ({ page = 'about:blank', base = page, container, headings }, { article = true } = {}) => {
   const problems = []
   if (article && !container) {
     problems.push('no .vp-doc on this article, so no heading or permalink was read — the article is not where this check looks')
@@ -408,7 +412,7 @@ export const headingAnchorProblems = ({ page = 'about:blank', container, heading
       problems.push(`#${id}: its permalink has no href, so it is not a link`)
       continue
     }
-    if (fragmentOnPage(href, page) !== id) {
+    if (fragmentOnPage(href, page, base) !== id) {
       problems.push(`#${id}: its permalink leads to "${href}", not to its own heading`)
       continue
     }
@@ -2161,6 +2165,21 @@ function selfTestHeadingAnchors() {
     if (!headingAnchorProblems(article([anchor])).some((problem) => problem.includes(fragment))) {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(headingAnchorProblems(article([anchor])))}`)
     }
+  }
+  // Codex's round-4 probe: `<base href="/en/">` on the Russian page, and a permalink written `./#id`.
+  // The browser opens /en/#id — another page — so the permalink does not lead to its heading.
+  const underBase = (base, href) =>
+    headingAnchorProblems({ ...article([{ id: 'bystryy-start', shown: 'Быстрый старт', label: 'Ссылка на раздел «Быстрый старт»', href }]), base })
+  // A bare `#id` resolves against the base too, so the same `<base>` sends it off the page as well.
+  for (const href of ['./#bystryy-start', '#bystryy-start']) {
+    const elsewhere = underBase('https://docs.antidrain.me/en/', href)
+    if (!elsewhere.some((problem) => problem.includes(`leads to "${href}", not to its own heading`))) {
+      throw new Error(`Layout check self-test failed: "${href}", which a <base> sends to another page, was judged ${JSON.stringify(elsewhere)}`)
+    }
+  }
+  for (const [base, href] of [['https://docs.antidrain.me/en/', '/ru/quick-start/#bystryy-start'], ['https://docs.antidrain.me/en/', `${PAGE}#bystryy-start`], [PAGE, './#bystryy-start']]) {
+    const judged = underBase(base, href)
+    if (judged.length !== 0) throw new Error(`Layout check self-test failed: "${href}" under base ${base}, which opens the heading, was judged ${JSON.stringify(judged)}`)
   }
   // A one-paragraph article owes no permalink; an article whose container is gone was not read.
   if (headingAnchorProblems(article([]), { article: true }).length !== 0) {
