@@ -5,7 +5,7 @@ import {
   RU_CHROME_LABELS,
   RU_LANG_MENU_LABEL,
   RU_SEARCH_KEY_LABELS,
-  RU_SKIP_TO_CONTENT,
+  SKIP_TO_CONTENT,
   chromeLabelsPlugin,
   localeOfSource,
   permalinkLabel,
@@ -335,7 +335,7 @@ export default defineConfigWithTheme<DocsThemeConfig>({
         darkModeSwitchTitle: 'Тёмная тема',
         lastUpdatedText: 'Обновлено',
         // What only a screen reader hears — chromeLabels.ts, and "Theme chrome labels" in AGENTS.md.
-        skipToContentLabel: RU_SKIP_TO_CONTENT,
+        skipToContentLabel: SKIP_TO_CONTENT.ru,
         langMenuLabel: RU_LANG_MENU_LABEL,
         chromeLabels: RU_CHROME_LABELS,
         // Copied from the site's `src/constants/translations/notFound.ts`, not written here.
@@ -363,6 +363,8 @@ export default defineConfigWithTheme<DocsThemeConfig>({
 
   themeConfig: {
     search,
+    // The root and `en` inherit this; `ru` overrides it — chromeLabels.ts.
+    skipToContentLabel: SKIP_TO_CONTENT.en,
     logo: '/antidrain-mark-64.png',
     siteTitle: 'AntiDrain',
     socialLinks,

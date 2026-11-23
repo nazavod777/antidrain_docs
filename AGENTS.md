@@ -167,7 +167,7 @@ where it has one, the English is the site's too.
 
 | Where | EN | RU | Source |
 | --- | --- | --- | --- |
-| Skip link | Skip to content | Перейти к основному контенту | site `app.skipToMain` |
+| Skip link | Skip to main content | Перейти к основному контенту | site `app.skipToMain` |
 | Header link list | Main Navigation | Основная навигация | docs |
 | Hamburger, below 768px | mobile navigation | Меню | docs |
 | The "…" flyout | extra navigation | Дополнительное меню | docs |

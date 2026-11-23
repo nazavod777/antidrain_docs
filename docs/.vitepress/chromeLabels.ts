@@ -12,9 +12,10 @@ import type { Plugin } from 'vite'
  * so a label added here and not wired, or a VitePress upgrade that adds a new English one, fails the
  * build.
  *
- * English is untouched: each label falls back to VitePress's own English string, byte for byte.
- * The Russian strings are the vocabulary table "Theme chrome labels" in AGENTS.md; where the site
- * names the same thing, the string is the site's.
+ * In English each label falls back to VitePress's own string, byte for byte — except where the
+ * site names the same control, which it then names in both languages: the skip link here, the
+ * EN/RU toggle in LangToggle.vue. The strings are the vocabulary table "Theme chrome labels" in
+ * AGENTS.md.
  */
 
 /** The labels VitePress hardcodes, as `themeConfig.chromeLabels` — read by the transform below. */
@@ -39,8 +40,14 @@ export const RU_CHROME_LABELS: ChromeLabels = {
   pager: 'Соседние страницы',
 }
 
-/** The site's `app.skipToMain` (`src/constants/translations/appChrome.ts`), copied. */
-export const RU_SKIP_TO_CONTENT = 'Перейти к основному контенту'
+/**
+ * The site's `app.skipToMain` (`src/constants/translations/appChrome.ts`), copied, in both
+ * languages. VitePress's own English is "Skip to content".
+ */
+export const SKIP_TO_CONTENT: Record<ChromeLocale, string> = {
+  en: 'Skip to main content',
+  ru: 'Перейти к основному контенту',
+}
 
 /** The language flyout's button. The site has no such menu — its toggle is LangToggle's twin. */
 export const RU_LANG_MENU_LABEL = 'Выбрать язык'
