@@ -183,6 +183,31 @@ const FOCUS_RING_WIDTHS = [390, 1024, 1440]
 const FOCUS_RING_MAX_TABS = 40
 /** Where the walk counts a control as part of the header. The skip link comes first, before the bar. */
 const FOCUS_RING_REGION = '.VPSkipLink, .VPNav, .VPLocalNav'
+/**
+ * Every control the walk must reach at each width, by name and selector — the header that width
+ * actually has. A walk that reached only some of them measured only those, and used to pass: with
+ * everything but the search button out of the Tab order, one ring was measured and the header was
+ * reported fine. The lists are the Tab order this repository's header has; a control added to the
+ * header is measured whether or not it is listed, a listed one that is not reached fails.
+ */
+const FOCUS_STOP = {
+  skip: ['skip link', 'a.VPSkipLink'],
+  title: ['site title', '.VPNavBarTitle a.title'],
+  search: ['search button', '.DocSearch-Button'],
+  cta: ['header button', '.VPNavBarMenu .VPNavBarMenuLink'],
+  extra: ['"…" flyout', '.VPNavBarExtra .button'],
+  appearance: ['theme switch', '.VPNavBarAppearance .VPSwitchAppearance'],
+  social: ['social link', '.VPNavBar .VPSocialLink'],
+  toggle: ['EN/RU toggle', 'a.lang-toggle'],
+  hamburger: ['hamburger', '.VPNavBarHamburger'],
+  localMenu: ['sidebar menu button', '.VPLocalNav .menu'],
+  outline: ['outline menu button', '.VPLocalNavOutlineDropdown > button'],
+}
+export const FOCUS_RING_STOPS = {
+  390: ['skip', 'title', 'search', 'toggle', 'hamburger', 'localMenu', 'outline'].map((key) => FOCUS_STOP[key]),
+  1024: ['skip', 'title', 'search', 'cta', 'extra', 'toggle', 'outline'].map((key) => FOCUS_STOP[key]),
+  1440: ['skip', 'title', 'search', 'cta', 'appearance', 'social', 'toggle'].map((key) => FOCUS_STOP[key]),
+}
 
 /** WCAG 1.4.3: 4.5:1 for text, 3:1 for large text (24px, or 18.66px at weight 700 and up). */
 export const textContrastFloor = (fontSizePx, fontWeight) =>
@@ -562,7 +587,7 @@ export const chromePlaceNameProblems = ({ lang, regions }, { article }) => {
  * `layers` are the backgrounds the ring is painted over, root first: for a ring outside the control
  * they stop at its parent, for one drawn inside it they include the control itself.
  */
-export const collectFocusRingSample = (regionSelector) => {
+export const collectFocusRingSample = (regionSelector, stops = []) => {
   const element = document.activeElement
   if (!element || element === document.body || element === document.documentElement) return null
 
@@ -586,7 +611,7 @@ export const collectFocusRingSample = (regionSelector) => {
   return {
     what: `${element.tagName.toLowerCase()}${element.classList.length ? `.${[...element.classList][0]}` : ''} "${label}"`,
     inRegion: Boolean(element.closest(regionSelector)),
-    isSearch: element.classList.contains('DocSearch-Button'),
+    stops: stops.filter(([, selector]) => element.matches(selector)).map(([name]) => name),
     focusVisible: element.matches(':focus-visible'),
     style: style.outlineStyle,
     width: style.outlineWidth,
@@ -601,17 +626,23 @@ export const collectFocusRingSample = (regionSelector) => {
 
 /**
  * The verdict on one walk. `samples` are what `collectFocusRingSample` returned for each control
- * inside the region, in Tab order. A walk that measured nothing, or never reached the search button
- * — the control this pass was written for — fails, because a pass that reached nothing would
- * otherwise report every ring fine.
+ * inside the region, in Tab order; `required` is the width's FOCUS_RING_STOPS. A walk that measured
+ * nothing, or missed any control the width's header has, fails, because a pass that reached only
+ * some controls would otherwise report the header fine on the strength of those.
  */
-export const judgeFocusRings = (samples) => {
+export const judgeFocusRings = (samples, required) => {
+  if (!Array.isArray(required) || required.length === 0) {
+    throw new Error('judgeFocusRings needs the controls the walk must reach; a walk with none required proves nothing')
+  }
   const problems = []
   let lowest = null
   if (samples.length === 0) {
     problems.push('Tab never landed on a header control, so no focus ring was measured')
-  } else if (!samples.some((sample) => sample.isSearch)) {
-    problems.push('Tab never reached the search button, so its focus ring was NOT measured')
+  }
+  for (const [name, selector] of required) {
+    if (!samples.some((sample) => sample.stops?.includes(name))) {
+      problems.push(`Tab never reached the ${name} (${selector}), so its focus ring was NOT measured`)
+    }
   }
   for (const sample of samples) {
     const { expected } = sample
@@ -1713,14 +1744,14 @@ const runFocusRingTask = async (task, { browser, base }) => {
     for (let press = 0; press < FOCUS_RING_MAX_TABS; press++) {
       await page.keyboard.press('Tab')
       const sample = await page.evaluate(
-        `(${collectFocusRingSample})(${JSON.stringify(FOCUS_RING_REGION)})`,
+        `(${collectFocusRingSample})(${JSON.stringify(FOCUS_RING_REGION)}, ${JSON.stringify(FOCUS_RING_STOPS[width])})`,
       )
       if (!sample) continue
       if (!sample.inRegion) break
       samples.push(sample)
     }
 
-    const verdict = judgeFocusRings(samples)
+    const verdict = judgeFocusRings(samples, FOCUS_RING_STOPS[width])
     for (const problem of verdict.problems) fail(problem)
     return { findings, navigations: 1, rings: { measured: verdict.measured, lowest: verdict.lowest } }
   } finally {
@@ -2087,7 +2118,7 @@ function selfTestFocusRingVerdict() {
   const ring = (extra = {}) => ({
     what: 'button.DocSearch-Button "Search"',
     inRegion: true,
-    isSearch: true,
+    stops: ['search button'],
     focusVisible: true,
     ...expected,
     ring: { top: 10, left: 328, bottom: 58, right: 483 },
@@ -2097,7 +2128,9 @@ function selfTestFocusRingVerdict() {
     ...extra,
   })
 
-  const clean = judgeFocusRings([ring()])
+  const searchOnly = [FOCUS_STOP.search]
+  const judge = (samples, required = searchOnly) => judgeFocusRings(samples, required)
+  const clean = judge([ring()])
   if (clean.problems.length !== 0 || clean.lowest?.ratio.toFixed(2) !== '11.41') {
     throw new Error(`Layout check self-test failed: the theme's own ring on the page was judged ${JSON.stringify(clean)}`)
   }
@@ -2112,18 +2145,35 @@ function selfTestFocusRingVerdict() {
     [[ring({ focusVisible: false })], 'without matching :focus-visible', 'keyboard focus that is not focus-visible'],
     [[ring({ colour: 'oklch(0.8 0.1 170)', expected: { ...expected, colour: 'oklch(0.8 0.1 170)' } })], 'could not be parsed', 'a colour the reader cannot parse'],
     [[], 'Tab never landed on a header control', 'a walk that measured nothing'],
-    [[ring({ isSearch: false })], 'never reached the search button', 'a walk that missed the search button'],
+    [[ring({ stops: [] })], 'never reached the search button', 'a walk that missed the search button'],
   ]
   for (const [samples, fragment, description] of cases) {
-    const { problems } = judgeFocusRings(samples)
+    const { problems } = judge(samples)
     if (!problems.some((problem) => problem.includes(fragment))) {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(problems)}`)
     }
   }
   // A ring drawn inside a control that fills the bar is the repair, and must not read as clipped.
-  if (judgeFocusRings([ring({ ring: { top: 2, left: 2, bottom: 50, right: 46 } })]).problems.length !== 0) {
+  if (judge([ring({ ring: { top: 2, left: 2, bottom: 50, right: 46 } })]).problems.length !== 0) {
     throw new Error('Layout check self-test failed: a ring drawn inside its control was rejected')
   }
+  // Every width the pass walks has its list, and a walk that reached only the search button — the
+  // negative control, everything else out of the Tab order — fails by name at each of them.
+  for (const width of FOCUS_RING_WIDTHS) {
+    const required = FOCUS_RING_STOPS[width]
+    if (!required?.some(([name]) => name === 'search button')) {
+      throw new Error(`Layout check self-test failed: ${width}px has no list of controls the walk must reach`)
+    }
+    const all = required.map(([name]) => ring({ stops: [name] }))
+    if (judge(all, required).problems.length !== 0) {
+      throw new Error(`Layout check self-test failed: a full ${width}px walk was judged ${JSON.stringify(judge(all, required).problems)}`)
+    }
+    const missed = judge([ring()], required).problems.filter((problem) => problem.startsWith('Tab never reached'))
+    if (missed.length !== required.length - 1) {
+      throw new Error(`Layout check self-test failed: a search-only walk at ${width}px was judged ${JSON.stringify(missed)}`)
+    }
+  }
+  expectFailure(() => judgeFocusRings([ring()], []), 'needs the controls the walk must reach', 'a walk with nothing required')
 }
 
 function expectFailure(handler, expectedFragment, description) {
