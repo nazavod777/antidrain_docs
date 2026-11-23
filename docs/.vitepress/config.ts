@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vitepress'
+import { defineConfig, type MarkdownOptions } from 'vitepress'
 import { slugify } from './slugify'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
 
@@ -59,6 +59,50 @@ const PAGE_COLOUR = (() => {
   if (!match) throw new Error('theme/tokens.css no longer defines --color-bg-primary as a hex colour')
   return match[1]
 })()
+
+type MarkdownIt = Parameters<NonNullable<MarkdownOptions['config']>>[0]
+
+/**
+ * A heading's permalink is named after the heading's RENDERED text.
+ *
+ * VitePress names it from the heading's markdown source (`state.tokens[idx + 1].content`), so a
+ * heading pinned to its deployed anchor — `## Text {#old-anchor}`, which AGENTS.md requires
+ * whenever a heading's wording changes — announced the pin as part of its name: "Permalink to
+ * "1. Откройте рабочую область {#1-otkroyte-workspace}"". The attrs plugin has already moved the
+ * pin into the heading's `id` and out of the inline children by the time this runs, so the
+ * children are exactly what the reader sees. The pin itself, and with it every anchor
+ * `check:slugs` holds, is untouched: only the link's name changes.
+ *
+ * Registered last, so it runs after both the attrs plugin and markdown-it-anchor have run.
+ */
+const PERMALINK_CLASS = 'header-anchor'
+const TEXT_TOKEN_TYPES = new Set(['text', 'code_inline', 'emoji'])
+
+const permalinkLabel = (headingText: string) => `Permalink to "${headingText}"`
+
+function nameHeadingPermalinks(md: MarkdownIt) {
+  md.core.ruler.push('docs_permalink_names', (state) => {
+    for (let index = 0; index < state.tokens.length; index++) {
+      if (state.tokens[index].type !== 'heading_open') continue
+      const children = state.tokens[index + 1]?.children ?? []
+      let permalink = null
+      let insidePermalink = false
+      const shown: string[] = []
+      for (const child of children) {
+        if (child.type === 'link_open' && child.attrGet('class') === PERMALINK_CLASS) {
+          permalink = child
+          insidePermalink = true
+        } else if (insidePermalink && child.type === 'link_close') {
+          insidePermalink = false
+        } else if (!insidePermalink && TEXT_TOKEN_TYPES.has(child.type)) {
+          shown.push(child.content)
+        }
+      }
+      if (!permalink) continue
+      permalink.attrSet('aria-label', permalinkLabel(shown.join('').replace(/\s+/g, ' ').trim()))
+    }
+  })
+}
 
 /** Describes the social card, not the page — see the head block below. */
 const OG_IMAGE_ALT = 'AntiDrain Docs — how to rescue assets from a compromised wallet.'
@@ -197,6 +241,8 @@ export default defineConfig({
       md.renderer.rules.table_open = () =>
         '<div class="vp-table-frame">\n<div class="vp-table-scroll" tabindex="0">\n<table>\n'
       md.renderer.rules.table_close = () => '</table>\n</div>\n</div>\n'
+
+      nameHeadingPermalinks(md)
     },
   },
 

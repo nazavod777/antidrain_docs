@@ -273,6 +273,52 @@ export const isDrawnBorder = (style, width) =>
   style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
 
 /**
+ * Every heading permalink on the page: the name it announces, and the text its heading shows. Read
+ * in the page, so self-contained. The shown text is the heading's own nodes minus the permalink,
+ * whose only content is a zero-width space.
+ */
+export const collectHeadingAnchors = () =>
+  [...document.querySelectorAll('.vp-doc :is(h1, h2, h3, h4, h5, h6) > a.header-anchor')].map((anchor) => {
+    const heading = anchor.parentElement
+    const shown = [...heading.childNodes]
+      .filter((node) => node !== anchor)
+      .map((node) => node.textContent)
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return { id: heading.id, label: anchor.getAttribute('aria-label') ?? '', shown }
+  })
+
+/** Characters a heading's markdown source carries and its rendered text never does. */
+const MARKDOWN_SOURCE_SYNTAX = /[{}`*]/
+
+/**
+ * A permalink names its heading, and only its heading. VitePress builds the name from the heading's
+ * markdown SOURCE, so a heading pinned to its old anchor — `## Text {#old-anchor}`, which AGENTS.md
+ * requires whenever deployed heading text changes — announced the pin as part of its name: "Permalink
+ * to "1. Откройте рабочую область {#1-otkroyte-workspace}"", on 116 headings. The name is read
+ * against the text the heading renders, so the wording around it is free to be localised.
+ */
+export const headingAnchorProblems = (anchors) => {
+  const problems = []
+  for (const { id, label, shown } of anchors) {
+    if (!label) {
+      problems.push(`#${id}: its permalink has no accessible name`)
+      continue
+    }
+    if (!label.includes(shown)) {
+      problems.push(`#${id}: its permalink is announced as "${label}", which does not contain the heading's text "${shown}"`)
+      continue
+    }
+    const around = label.replace(shown, '')
+    if (MARKDOWN_SOURCE_SYNTAX.test(around)) {
+      problems.push(`#${id}: its permalink is announced as "${label}" — markdown source the heading does not show`)
+    }
+  }
+  return problems
+}
+
+/**
  * The focused element's ring, read in the page. Self-contained, because it is handed to the page by
  * source. `null` when nothing but the body has focus.
  *
@@ -1206,6 +1252,13 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
       }
     }
 
+    // What the page's headings announce does not depend on the palette or, past the drawer, on the
+    // width, so one theme at the two axe widths is enough to see every heading on every page.
+    if (task.axe && theme === 'dark') {
+      const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
+      for (const problem of headingAnchorProblems(anchors)) fail(problem)
+    }
+
     for (const problem of consoleProblems) fail(problem)
     return { findings, navigations: 1 }
   } finally {
@@ -1619,6 +1672,33 @@ const proveTeardown = () =>
       done(teardownProblems({ timedOut, code, signal, stderr }))
     })
   })
+
+/**
+ * The permalink verdict, on headings this repository actually has: the pinned one is the defect,
+ * read from the build before the fix; the plain one is what VitePress gets right by itself.
+ */
+function selfTestHeadingAnchors() {
+  const pinned = { id: '1-otkroyte-workspace', shown: '1. Откройте рабочую область' }
+  const clean = [
+    { ...pinned, label: 'Permalink to "1. Откройте рабочую область"' },
+    { ...pinned, label: 'Ссылка на раздел «1. Откройте рабочую область»' },
+    { id: 'faq', shown: 'FAQ', label: 'Permalink to "FAQ"' },
+  ]
+  if (headingAnchorProblems(clean).length !== 0) {
+    throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(clean))}`)
+  }
+  const cases = [
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область {#1-otkroyte-workspace}"' }, 'markdown source the heading does not show', 'a pinned anchor in the name'],
+    [{ id: 'x', shown: 'Use approve', label: 'Permalink to "Use `approve`"' }, 'does not contain the heading\'s text', 'inline-code backticks in the name'],
+    [{ id: 'x', shown: 'Важно', label: 'Permalink to "**Важно**"' }, 'markdown source the heading does not show', 'emphasis markers in the name'],
+    [{ ...pinned, label: '' }, 'has no accessible name', 'a permalink with no name'],
+  ]
+  for (const [anchor, fragment, description] of cases) {
+    if (!headingAnchorProblems([anchor]).some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(headingAnchorProblems([anchor]))}`)
+    }
+  }
+}
 
 /**
  * The focus-ring verdict, on the defects that made it: the browser's `auto` ring VitePress gives every
@@ -2221,6 +2301,7 @@ async function runSelfTest() {
 
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
+  selfTestHeadingAnchors()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
   // CTA before and after the tokens.css fix — 3 while the label was lost, 241 once repaired — plus
@@ -2379,7 +2460,7 @@ async function main() {
   }
 
   console.log(summaryLine(selection, completed, concurrency))
-  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors.')
+  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text.')
   if (selection.withForcedColors) {
     const measured = tasks
       .map((task, index) => ({ task, samples: results[index]?.samples }))
