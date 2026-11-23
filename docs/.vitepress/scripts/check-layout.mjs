@@ -374,6 +374,65 @@ export const collectSpokenLabels = (rootSelector) => {
   return labels
 }
 
+/**
+ * The labelled controls a page must have, and where each one's label lives. The language verdict
+ * below reads the labels that exist, so a label that disappeared — an `aria-label` dropped by a
+ * VitePress upgrade or by a bad rewrite in chromeLabels.ts — fell out of it silently: at 1440 the
+ * hamburger lost its name and nothing here said so. `min` is how many must be found; a control
+ * that is found must carry its label whatever `min` says. `article` entries are owed only by a page
+ * in a locale tree — the root picker has no sidebar and no previous / next pair.
+ */
+export const PAGE_LABEL_CONTRACT = [
+  { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
+  { name: 'header link list', selector: '#main-nav-aria-label', source: 'text', min: 1 },
+  { name: 'hamburger', selector: '.VPNavBarHamburger', source: 'aria-label', min: 1 },
+  { name: '"…" flyout', selector: '.VPNavBarExtra > .button', source: 'aria-label', min: 1 },
+  { name: 'language flyout', selector: '.VPNavBarTranslations > .button', source: 'aria-label', min: 1 },
+  { name: 'EN/RU toggle', selector: 'a.lang-toggle', source: 'aria-label', min: 1 },
+  { name: 'theme switch', selector: '.VPSwitchAppearance', source: 'title', min: 1 },
+  { name: 'social link', selector: '.VPSocialLink', source: 'aria-label', min: 1 },
+  { name: 'sidebar', selector: '#sidebar-aria-label', source: 'text', min: 1, article: true },
+  { name: 'previous / next pair', selector: '#doc-footer-aria-label', source: 'text', min: 1, article: true },
+  { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0 },
+]
+
+/** The open search dialog's own labels — four key hints and three icon buttons. */
+export const SEARCH_DIALOG_LABEL_CONTRACT = [
+  { name: 'key hint', selector: '.VPLocalSearchBox kbd', source: 'aria-label', min: 4 },
+  { name: 'back button', selector: '.VPLocalSearchBox .back-button', source: 'title', min: 1 },
+  { name: 'detailed-list toggle', selector: '.VPLocalSearchBox .toggle-layout-button', source: 'title', min: 1 },
+  { name: 'clear button', selector: '.VPLocalSearchBox .clear-button', source: 'title', min: 1 },
+]
+
+/** For each contract entry: how many controls matched, and how many of those carry no label. */
+export const collectLabelContract = (contract) =>
+  contract.map(({ name, selector, source }) => {
+    const found = [...document.querySelectorAll(selector)]
+    const labelOf = (element) =>
+      (source === 'text' ? element.textContent : element.getAttribute(source) ?? '').replace(/\s+/g, ' ').trim()
+    return { name, selector, source, found: found.length, unlabelled: found.filter((element) => !labelOf(element)).length }
+  })
+
+/** A contract entry found fewer times than it is owed, or found without its label, is a problem. */
+export const labelContractProblems = (seen, contract, { article }) => {
+  const problems = []
+  for (const entry of contract) {
+    const result = seen.find(({ name }) => name === entry.name)
+    const owed = entry.article && !article ? 0 : entry.min
+    if (!result) {
+      problems.push(`the ${entry.name} (${entry.selector}) was not read at all`)
+      continue
+    }
+    if (result.found < owed) {
+      problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed} — its label was NOT read`)
+    }
+    if (result.unlabelled > 0) {
+      problems.push(`the ${entry.name} (${entry.selector}): ${result.unlabelled} of ${result.found} carry no ${entry.source === 'text' ? 'text' : entry.source}`)
+    }
+  }
+  return problems
+}
+
 /** Names that are Latin in the Russian product too, so a Latin label made only of one is no defect. */
 const NAMES_KEPT_IN_LATIN = new Set(['AntiDrain', 'AntiDrain Docs', 'Telegram', 'X', 'EN', 'RU', 'FAQ'])
 /** Quoted text inside a label is the page's own words — a heading, a query — not the label's. */
@@ -1404,6 +1463,8 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
       for (const problem of headingAnchorProblems(anchors, { expectHeadings: expectsHeadings(url) })) fail(problem)
       const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
       for (const problem of untranslatedLabelProblems(labels)) fail(problem)
+      const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
+      for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: expectsHeadings(url) })) fail(problem)
       for (const problem of chromePlaceNameProblems(await page.evaluate(`(${collectChromeText})()`))) fail(problem)
     }
 
@@ -1584,6 +1645,8 @@ const runSearchDialogTask = async (task, { browser, base }) => {
     const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('.VPLocalSearchBox')})`)
     if (labels.length === 0) fail('the open search dialog announced no labels at all, so its language was NOT read')
     for (const problem of untranslatedLabelProblems(labels)) fail(problem)
+    const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(SEARCH_DIALOG_LABEL_CONTRACT)})`)
+    for (const problem of labelContractProblems(owed, SEARCH_DIALOG_LABEL_CONTRACT, { article: true })) fail(problem)
 
     const verdict = judgeSearchDialog(seen.samples)
     for (const problem of verdict.problems) fail(problem)
@@ -1901,6 +1964,34 @@ function selfTestSpokenLabels() {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(untranslatedLabelProblems([label]))}`)
     }
   }
+  // The contract: every owed control found and labelled is clean; a missing or unlabelled one is not.
+  const full = (contract, overrides = {}) =>
+    contract.map(({ name, selector, source, min }) => ({ name, selector, source, found: Math.max(min, 1), unlabelled: 0, ...(overrides[name] ?? {}) }))
+  for (const [contract, article] of [[PAGE_LABEL_CONTRACT, true], [PAGE_LABEL_CONTRACT, false], [SEARCH_DIALOG_LABEL_CONTRACT, true]]) {
+    if (labelContractProblems(full(contract), contract, { article }).length !== 0) {
+      throw new Error(`Layout check self-test failed: a complete label contract was judged ${JSON.stringify(labelContractProblems(full(contract), contract, { article }))}`)
+    }
+  }
+  const contractCases = [
+    [PAGE_LABEL_CONTRACT, { hamburger: { unlabelled: 1 } }, true, 'hamburger (.VPNavBarHamburger): 1 of 1 carry no aria-label', 'a hamburger that lost its aria-label'],
+    [PAGE_LABEL_CONTRACT, { 'skip link': { found: 0 } }, false, 'skip link (.VPSkipLink) was found 0 time(s)', 'a page with no skip link'],
+    [PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }, true, 'sidebar (#sidebar-aria-label) was found 0 time(s)', 'an article with no sidebar label'],
+    [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 2, unlabelled: 2 } }, true, '2 of 2 carry no title', 'copy buttons with no title'],
+    [SEARCH_DIALOG_LABEL_CONTRACT, { 'key hint': { found: 3 } }, true, 'not at least 4', 'a dialog with three key hints'],
+  ]
+  for (const [contract, overrides, article, fragment, description] of contractCases) {
+    const judged = labelContractProblems(full(contract, overrides), contract, { article })
+    if (!judged.some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
+    }
+  }
+  if (labelContractProblems(full(PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }), PAGE_LABEL_CONTRACT, { article: false }).length !== 0) {
+    throw new Error('Layout check self-test failed: the root picker was held to an article\'s sidebar')
+  }
+  if (!labelContractProblems([], PAGE_LABEL_CONTRACT, { article: true }).some((problem) => problem.includes('was not read at all'))) {
+    throw new Error('Layout check self-test failed: a contract read as nothing was judged clean')
+  }
+
   const twice = untranslatedLabelProblems([
     ru('a.header-anchor', 'aria-label', 'Permalink to "Один"'),
     ru('a.header-anchor', 'aria-label', 'Permalink to "Два"'),
