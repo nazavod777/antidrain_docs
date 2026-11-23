@@ -450,18 +450,23 @@ export const collectSpokenLabels = (rootSelector) => {
  * hamburger lost its name and nothing here said so. `min` is how many must be found; a control
  * that is found must carry its label whatever `min` says. `article` entries are owed only by a page
  * in a locale tree — the root picker has no sidebar and no previous / next pair.
+ *
+ * A `source` is where the label is read from: `text`, an attribute, or `aria-labelledby` — the text
+ * of the elements its ids name. The three landmarks are read that way, from the `<nav>`: read as the
+ * hidden span's own text, a nav whose `aria-labelledby` was removed lost its name for a screen reader
+ * and passed, because the span and its text were still there.
  */
 export const PAGE_LABEL_CONTRACT = [
   { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
-  { name: 'header link list', selector: '#main-nav-aria-label', source: 'text', min: 1 },
+  { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 },
   { name: 'hamburger', selector: '.VPNavBarHamburger', source: 'aria-label', min: 1 },
   { name: '"…" flyout', selector: '.VPNavBarExtra > .button', source: 'aria-label', min: 1 },
   { name: 'language flyout', selector: '.VPNavBarTranslations > .button', source: 'aria-label', min: 1 },
   { name: 'EN/RU toggle', selector: 'a.lang-toggle', source: 'aria-label', min: 1 },
   { name: 'theme switch', selector: '.VPSwitchAppearance', source: 'title', min: 1 },
   { name: 'social link', selector: '.VPSocialLink', source: 'aria-label', min: 1 },
-  { name: 'sidebar', selector: '#sidebar-aria-label', source: 'text', min: 1, article: true },
-  { name: 'previous / next pair', selector: '#doc-footer-aria-label', source: 'text', min: 1, article: true },
+  { name: 'sidebar', selector: 'nav#VPSidebarNav', source: 'aria-labelledby', min: 1, article: true },
+  { name: 'previous / next pair', selector: 'nav.prev-next', source: 'aria-labelledby', min: 1, article: true },
   { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0 },
 ]
 
@@ -477,10 +482,14 @@ export const SEARCH_DIALOG_LABEL_CONTRACT = [
 export const collectLabelContract = (contract) =>
   contract.map(({ name, selector, source }) => {
     const found = [...document.querySelectorAll(selector)]
+    const named = (element) =>
+      (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
     const labelOf = (element) =>
-      (source === 'text' ? element.textContent : element.getAttribute(source) ?? '').replace(/\s+/g, ' ').trim()
+      (source === 'text' ? element.textContent : source === 'aria-labelledby' ? named(element) : element.getAttribute(source) ?? '').replace(/\s+/g, ' ').trim()
     return { name, selector, source, found: found.length, unlabelled: found.filter((element) => !labelOf(element)).length }
   })
+
+const LABEL_SOURCE_NAMES = { text: 'text', 'aria-labelledby': 'aria-labelledby that names any text' }
 
 /** A contract entry found fewer times than it is owed, or found without its label, is a problem. */
 export const labelContractProblems = (seen, contract, { article }) => {
@@ -496,7 +505,7 @@ export const labelContractProblems = (seen, contract, { article }) => {
       problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed} — its label was NOT read`)
     }
     if (result.unlabelled > 0) {
-      problems.push(`the ${entry.name} (${entry.selector}): ${result.unlabelled} of ${result.found} carry no ${entry.source === 'text' ? 'text' : entry.source}`)
+      problems.push(`the ${entry.name} (${entry.selector}): ${result.unlabelled} of ${result.found} carry no ${LABEL_SOURCE_NAMES[entry.source] ?? entry.source}`)
     }
   }
   return problems
@@ -2151,7 +2160,8 @@ function selfTestSpokenLabels() {
   const contractCases = [
     [PAGE_LABEL_CONTRACT, { hamburger: { unlabelled: 1 } }, true, 'hamburger (.VPNavBarHamburger): 1 of 1 carry no aria-label', 'a hamburger that lost its aria-label'],
     [PAGE_LABEL_CONTRACT, { 'skip link': { found: 0 } }, false, 'skip link (.VPSkipLink) was found 0 time(s)', 'a page with no skip link'],
-    [PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }, true, 'sidebar (#sidebar-aria-label) was found 0 time(s)', 'an article with no sidebar label'],
+    [PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }, true, 'sidebar (nav#VPSidebarNav) was found 0 time(s)', 'an article with no sidebar'],
+    [PAGE_LABEL_CONTRACT, { 'header link list': { unlabelled: 1 } }, false, 'header link list (nav.VPNavBarMenu): 1 of 1 carry no aria-labelledby that names any text', 'a header nav detached from its label'],
     [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 2, unlabelled: 2 } }, true, '2 of 2 carry no title', 'copy buttons with no title'],
     [SEARCH_DIALOG_LABEL_CONTRACT, { 'key hint': { found: 3 } }, true, 'not at least 4', 'a dialog with three key hints'],
   ]
@@ -2174,6 +2184,38 @@ function selfTestSpokenLabels() {
   ])
   if (twice.length !== 1 || !twice[0].includes('(2 times)')) {
     throw new Error(`Layout check self-test failed: two permalinks of one pattern were judged ${JSON.stringify(twice)}`)
+  }
+}
+
+/**
+ * The label collector, against a stand-in document: what it reads as each control's label, from
+ * each kind of source. The verdict above is only as good as this reading.
+ */
+function selfTestCollectLabelContract() {
+  const element = (attributes = {}, text = '') => ({ getAttribute: (name) => attributes[name] ?? null, textContent: text })
+  const collect = (matches, byId, contract) => {
+    const saved = globalThis.document
+    globalThis.document = {
+      querySelectorAll: (selector) => matches[selector] ?? [],
+      getElementById: (id) => (id in byId ? element({}, byId[id]) : null),
+    }
+    try {
+      return collectLabelContract(contract)
+    } finally {
+      globalThis.document = saved
+    }
+  }
+  const nav = { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 }
+  for (const [attributes, byId, unlabelled, description] of [
+    [{ 'aria-labelledby': 'main-nav-aria-label' }, { 'main-nav-aria-label': 'Основная навигация' }, 0, 'a nav named by its span'],
+    [{}, { 'main-nav-aria-label': 'Основная навигация' }, 1, 'a nav whose aria-labelledby was removed, its span still there'],
+    [{ 'aria-labelledby': 'main-nav-aria-label' }, {}, 1, 'a nav pointing at a span that is gone'],
+    [{ 'aria-labelledby': 'main-nav-aria-label' }, { 'main-nav-aria-label': '  ' }, 1, 'a nav pointing at an empty span'],
+  ]) {
+    const [seen] = collect({ [nav.selector]: [element(attributes)] }, byId, [nav])
+    if (seen.found !== 1 || seen.unlabelled !== unlabelled) {
+      throw new Error(`Layout check self-test failed: the collector read ${description} as ${JSON.stringify(seen)}`)
+    }
   }
 }
 
@@ -2929,6 +2971,7 @@ async function runSelfTest() {
   await selfTestSettleFocusedAnimations()
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
+  selfTestCollectLabelContract()
   selfTestChromePlaceNames()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
