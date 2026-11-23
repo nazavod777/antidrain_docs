@@ -36,6 +36,9 @@ const href = computed(() =>
   ),
 )
 
+/** The codes the control shows, opening its label as the site toggle's does. */
+const LABEL_PREFIX = 'EN/RU: '
+
 /**
  * Announce the action, not the current state — this is a control, not a label.
  *
@@ -45,10 +48,17 @@ const href = computed(() =>
  * control shows, so a voice-control user can say what they see. It used to name the target
  * language in that language — "Switch to English" on a Russian page, «Переключить на русский» on
  * an English one — which a voice set to the page's language spells out in the wrong phonetics.
+ *
+ * Keyed by the language the toggle switches TO; each value is the site's string verbatim, one
+ * plain literal, so antidrain_web's `INV-14` can pin `TARGET_LABELS.ru` and `TARGET_LABELS.en`
+ * against the site's catalog by name. The `Record` type makes a missing target a type error.
  */
-const label = computed(() =>
-  target.value === 'ru' ? 'EN/RU: Switch language to Russian' : 'EN/RU: Переключить язык на английский',
-)
+const TARGET_LABELS = {
+  ru: 'Switch language to Russian',
+  en: 'Переключить язык на английский',
+} as const satisfies Record<'ru' | 'en', string>
+
+const label = computed(() => LABEL_PREFIX + TARGET_LABELS[target.value])
 </script>
 
 <template>
