@@ -322,7 +322,12 @@ export const collectHeadingAnchors = () => ({
       .join('')
       .replace(/\s+/g, ' ')
       .trim()
-    return { id: heading.id, label: anchor ? anchor.getAttribute('aria-label') ?? '' : null, shown }
+    return {
+      id: heading.id,
+      label: anchor ? anchor.getAttribute('aria-label') ?? '' : null,
+      href: anchor ? anchor.getAttribute('href') : null,
+      shown,
+    }
   }),
 })
 
@@ -342,18 +347,44 @@ const withoutQuotes = (text) => text.replace(QUOTE_MARKS, '')
  * to "1. Откройте рабочую область {#1-otkroyte-workspace}"", on 116 headings. The name is read
  * against the text the heading renders, so the wording around it is free to be localised.
  *
- * Every heading the article has must carry one; an article with no headings is a legitimate page —
+ * Every heading the article has must carry one, and it must lead to that heading: `href="#id"`. A
+ * permalink with no `href` is no link at all — not focusable, not followed — and passed as long as
+ * its name was right.
+ *
+ * An article with no headings is a legitimate page —
  * a contact page that is one paragraph — and owes none. What an article must have is the container
  * this looks in: without it, nothing was read, and that is the finding.
  */
+/** `#id` → `id`, percent-decoding included; anything that is not a same-page fragment → null. */
+const decodedFragment = (href) => {
+  if (!href.startsWith('#')) return null
+  try {
+    return decodeURIComponent(href.slice(1))
+  } catch {
+    return null
+  }
+}
+
 export const headingAnchorProblems = ({ container, headings }, { article = true } = {}) => {
   const problems = []
   if (article && !container) {
     problems.push('no .vp-doc on this article, so no heading or permalink was read — the article is not where this check looks')
   }
-  for (const { id, label, shown } of headings) {
+  for (const { id, label, href, shown } of headings) {
     if (label === null) {
       problems.push(`#${id}: the heading "${shown}" has no permalink`)
+      continue
+    }
+    if (!id) {
+      problems.push(`the heading "${shown}" has no id, so its permalink cannot lead to it`)
+      continue
+    }
+    if (href === null) {
+      problems.push(`#${id}: its permalink has no href, so it is not a link`)
+      continue
+    }
+    if (decodedFragment(href) !== id) {
+      problems.push(`#${id}: its permalink leads to "${href}", not to its own heading`)
       continue
     }
     if (!label) {
@@ -2033,8 +2064,11 @@ function selfTestHeadingAnchors() {
     { ...pinned, label: 'Ссылка на раздел «1. Откройте рабочую область»' },
     { id: 'faq', shown: 'FAQ', label: 'Permalink to "FAQ"' },
     { id: 'permit', shown: 'Что такое «Перевод по подписи (Permit)»?', label: 'Ссылка на раздел «Что такое „Перевод по подписи (Permit)“?»' },
+    // A fragment written percent-encoded leads to the same heading.
+    { id: 'что-такое', shown: 'Что такое', label: 'Ссылка на раздел «Что такое»', href: `#${encodeURIComponent('что-такое')}` },
   ]
-  const article = (headings) => ({ container: true, headings })
+  // A permalink leads to its own heading unless a case says otherwise.
+  const article = (headings) => ({ container: true, headings: headings.map((heading) => ({ href: heading.id ? `#${heading.id}` : null, ...heading })) })
   if (headingAnchorProblems(article(clean)).length !== 0) {
     throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(article(clean)))}`)
   }
@@ -2044,6 +2078,10 @@ function selfTestHeadingAnchors() {
     [{ id: 'x', shown: 'Важно', label: 'Permalink to "**Важно**"' }, 'markdown source the heading does not show', 'emphasis markers in the name'],
     [{ ...pinned, label: '' }, 'has no accessible name', 'a permalink with no name'],
     [{ ...pinned, label: null }, 'has no permalink', 'a heading whose permalink vanished'],
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: null }, 'has no href, so it is not a link', 'a permalink whose href was dropped'],
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: '#faq' }, 'leads to "#faq", not to its own heading', 'a permalink to another heading'],
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: '/ru/#1-otkroyte-workspace' }, 'not to its own heading', 'a permalink that leaves the page'],
+    [{ id: '', shown: 'Без id', label: 'Ссылка на раздел «Без id»', href: '#' }, 'has no id', 'a heading with no id'],
   ]
   for (const [anchor, fragment, description] of cases) {
     if (!headingAnchorProblems(article([anchor])).some((problem) => problem.includes(fragment))) {
