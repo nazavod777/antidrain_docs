@@ -454,8 +454,16 @@ export const collectSpokenLabels = (rootSelector) => {
  * A `source` is where the label is read from: `text`, an attribute, or `aria-labelledby` — the text
  * of the elements its ids name. The three landmarks are read that way, from the `<nav>`: read as the
  * hidden span's own text, a nav whose `aria-labelledby` was removed lost its name for a screen reader
- * and passed, because the span and its text were still there.
+ * and passed, because the span and its text were still there. A source starting `--` is a custom
+ * property's computed value, quotes dropped: the "Copied" the copy button paints once clicked.
+ *
+ * `per` makes the count owed the number of elements that selector finds: every code block owes its
+ * own copy button. With `min: 0` and no `per`, a page whose copy buttons all vanished owed none and
+ * passed.
  */
+/** A fenced code block as VitePress renders it: `<div class="language-… vp-adaptive-theme">`. */
+const CODE_BLOCK = '.vp-doc :is(div[class^="language-"], div[class*=" language-"])'
+
 export const PAGE_LABEL_CONTRACT = [
   { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
   { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 },
@@ -467,7 +475,8 @@ export const PAGE_LABEL_CONTRACT = [
   { name: 'social link', selector: '.VPSocialLink', source: 'aria-label', min: 1 },
   { name: 'sidebar', selector: 'nav#VPSidebarNav', source: 'aria-labelledby', min: 1, article: true },
   { name: 'previous / next pair', selector: 'nav.prev-next', source: 'aria-labelledby', min: 1, article: true },
-  { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0 },
+  { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0, per: CODE_BLOCK },
+  { name: 'code copy confirmation', selector: '.vp-doc button.copy', source: '--vp-code-copy-copied-text-content', min: 0, per: CODE_BLOCK },
 ]
 
 /** The open search dialog's own labels — four key hints and three icon buttons. */
@@ -478,31 +487,54 @@ export const SEARCH_DIALOG_LABEL_CONTRACT = [
   { name: 'clear button', selector: '.VPLocalSearchBox .clear-button', source: 'title', min: 1 },
 ]
 
-/** For each contract entry: how many controls matched, and how many of those carry no label. */
+/**
+ * For each contract entry: how many controls matched, how many of those carry no label, and — for
+ * an entry with `per` — how many it owes.
+ */
 export const collectLabelContract = (contract) =>
-  contract.map(({ name, selector, source }) => {
+  contract.map(({ name, selector, source, per }) => {
     const found = [...document.querySelectorAll(selector)]
     const named = (element) =>
       (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
+    const painted = (element) => getComputedStyle(element).getPropertyValue(source).trim().replace(/^(['"])(.*)\1$/, '$2')
     const labelOf = (element) =>
-      (source === 'text' ? element.textContent : source === 'aria-labelledby' ? named(element) : element.getAttribute(source) ?? '').replace(/\s+/g, ' ').trim()
-    return { name, selector, source, found: found.length, unlabelled: found.filter((element) => !labelOf(element)).length }
+      (source === 'text'
+        ? element.textContent
+        : source === 'aria-labelledby'
+          ? named(element)
+          : source.startsWith('--')
+            ? painted(element)
+            : element.getAttribute(source) ?? ''
+      ).replace(/\s+/g, ' ').trim()
+    return {
+      name,
+      selector,
+      source,
+      found: found.length,
+      unlabelled: found.filter((element) => !labelOf(element)).length,
+      ...(per ? { owed: document.querySelectorAll(per).length } : {}),
+    }
   })
 
-const LABEL_SOURCE_NAMES = { text: 'text', 'aria-labelledby': 'aria-labelledby that names any text' }
+const LABEL_SOURCE_NAMES = {
+  text: 'text',
+  'aria-labelledby': 'aria-labelledby that names any text',
+  '--vp-code-copy-copied-text-content': 'text to show once copied',
+}
 
 /** A contract entry found fewer times than it is owed, or found without its label, is a problem. */
 export const labelContractProblems = (seen, contract, { article }) => {
   const problems = []
   for (const entry of contract) {
     const result = seen.find(({ name }) => name === entry.name)
-    const owed = entry.article && !article ? 0 : entry.min
+    const owed = entry.article && !article ? 0 : Math.max(entry.min, result?.owed ?? 0)
     if (!result) {
       problems.push(`the ${entry.name} (${entry.selector}) was not read at all`)
       continue
     }
     if (result.found < owed) {
-      problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed} — its label was NOT read`)
+      const per = entry.per ? `, one per ${entry.per}` : ''
+      problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed}${per} — its label was NOT read`)
     }
     if (result.unlabelled > 0) {
       problems.push(`the ${entry.name} (${entry.selector}): ${result.unlabelled} of ${result.found} carry no ${LABEL_SOURCE_NAMES[entry.source] ?? entry.source}`)
@@ -2162,7 +2194,9 @@ function selfTestSpokenLabels() {
     [PAGE_LABEL_CONTRACT, { 'skip link': { found: 0 } }, false, 'skip link (.VPSkipLink) was found 0 time(s)', 'a page with no skip link'],
     [PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }, true, 'sidebar (nav#VPSidebarNav) was found 0 time(s)', 'an article with no sidebar'],
     [PAGE_LABEL_CONTRACT, { 'header link list': { unlabelled: 1 } }, false, 'header link list (nav.VPNavBarMenu): 1 of 1 carry no aria-labelledby that names any text', 'a header nav detached from its label'],
-    [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 2, unlabelled: 2 } }, true, '2 of 2 carry no title', 'copy buttons with no title'],
+    [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 2, unlabelled: 2, owed: 2 } }, true, '2 of 2 carry no title', 'copy buttons with no title'],
+    [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 0, owed: 1 } }, true, 'code copy button (.vp-doc button.copy) was found 0 time(s), not at least 1, one per', 'a code block whose copy button vanished'],
+    [PAGE_LABEL_CONTRACT, { 'code copy confirmation': { found: 1, unlabelled: 1, owed: 1 } }, true, '1 of 1 carry no text to show once copied', 'a copy button that shows nothing once copied'],
     [SEARCH_DIALOG_LABEL_CONTRACT, { 'key hint': { found: 3 } }, true, 'not at least 4', 'a dialog with three key hints'],
   ]
   for (const [contract, overrides, article, fragment, description] of contractCases) {
@@ -2192,17 +2226,18 @@ function selfTestSpokenLabels() {
  * each kind of source. The verdict above is only as good as this reading.
  */
 function selfTestCollectLabelContract() {
-  const element = (attributes = {}, text = '') => ({ getAttribute: (name) => attributes[name] ?? null, textContent: text })
+  const element = (attributes = {}, text = '', custom = {}) => ({ getAttribute: (name) => attributes[name] ?? null, textContent: text, custom })
   const collect = (matches, byId, contract) => {
-    const saved = globalThis.document
+    const saved = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle }
     globalThis.document = {
       querySelectorAll: (selector) => matches[selector] ?? [],
       getElementById: (id) => (id in byId ? element({}, byId[id]) : null),
     }
+    globalThis.getComputedStyle = (target) => ({ getPropertyValue: (name) => target.custom[name] ?? '' })
     try {
       return collectLabelContract(contract)
     } finally {
-      globalThis.document = saved
+      Object.assign(globalThis, saved)
     }
   }
   const nav = { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 }
@@ -2215,6 +2250,23 @@ function selfTestCollectLabelContract() {
     const [seen] = collect({ [nav.selector]: [element(attributes)] }, byId, [nav])
     if (seen.found !== 1 || seen.unlabelled !== unlabelled) {
       throw new Error(`Layout check self-test failed: the collector read ${description} as ${JSON.stringify(seen)}`)
+    }
+  }
+  // Code blocks and their copy buttons: one owed per block, and the painted "Copied" read unquoted.
+  const copy = PAGE_LABEL_CONTRACT.filter(({ name }) => name.startsWith('code copy'))
+  const COPIED = '--vp-code-copy-copied-text-content'
+  const button = (copied) => element({ title: 'Скопировать код' }, '', { [COPIED]: copied })
+  const block = PAGE_LABEL_CONTRACT.find(({ name }) => name === 'code copy button').per
+  for (const [blocks, buttons, judged, description] of [
+    [1, [button('"Скопировано"')], [], 'a code block with its button'],
+    [1, [], ['was found 0 time(s), not at least 1', 'was found 0 time(s), not at least 1'], 'a code block whose button vanished'],
+    [1, [button("''")], ['1 of 1 carry no text to show once copied'], 'a button that paints an empty string once copied'],
+    [0, [], [], 'a page with no code'],
+  ]) {
+    const seen = collect({ [block]: Array.from({ length: blocks }, () => element()), '.vp-doc button.copy': buttons }, {}, copy)
+    const problems = labelContractProblems(seen, copy, { article: true })
+    if (problems.length !== judged.length || !judged.every((fragment, index) => problems[index].includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(problems)}`)
     }
   }
 }
