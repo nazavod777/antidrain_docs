@@ -120,6 +120,12 @@ that passes says nothing about what it never looked at.
   script runs, since with motion off those events never fire. Neither the theme
   nor VitePress does either. The freeze outranks any class or id rule, including
   one marked `!important`; an inline `style` with `!important` outranks it.
+- **A code block is what VitePress makes of a fence, and only that.** The copy
+  button contract owes one button per element with a class token starting
+  `language-` and a `<pre>` as its direct child — the shape VitePress renders.
+  A `<pre>` that is wrapped in another element inside such a block, or an HTML
+  example written by hand, is not counted, so a copy button missing from it is
+  not noticed. VitePress never renders either.
 
 ## Domain
 

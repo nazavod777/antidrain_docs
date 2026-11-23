@@ -484,17 +484,20 @@ export const collectSpokenLabels = (rootSelector) => {
  * there; read as `aria-labelledby` alone, a nav named directly by `aria-label` failed. A source starting `--` is a custom
  * property's computed value, quotes dropped: the "Copied" the copy button paints once clicked.
  *
- * `per` makes the count owed the number of elements that selector finds — those with `perHas`
- * inside them, when it is given: every code block owes its own copy button. With `min: 0` and no
+ * `per` makes the count owed the number of elements that selector finds — narrowed to those with
+ * a class token starting `perClassPrefix` and with `perHas` inside them, when those are given:
+ * every code block owes its own copy button. With `min: 0` and no
  * `per`, a page whose copy buttons all vanished owed none and passed.
  */
 /**
- * A fenced code block as VitePress renders it: a `div[class*="language-"]` — the selector VitePress's
- * own copy handler uses — with the highlighted `<pre><code>` directly inside. The class alone is not
- * the mark: a prose note written `<div class="language-note">` has it too, and was counted as a code
- * block that owed a copy button.
+ * A fenced code block as VitePress renders it from markdown: an element with a class token that
+ * starts `language-` — `language-text`, read from classList, not as a substring, so
+ * `plain-language-example` is not one — and a `<pre>` as its direct child. A prose note written
+ * `<div class="language-note">` has no `<pre>` and is not one either. Known limit: VitePress never
+ * puts anything between the two, so a `<pre>` wrapped in another element is not counted as a code
+ * block, and a copy button missing from it is not noticed.
  */
-const CODE_BLOCK = { per: '.vp-doc div[class*="language-"]', perHas: ':scope > pre > code' }
+const CODE_BLOCK = { per: '.vp-doc [class*="language-"]', perClassPrefix: 'language-', perHas: ':scope > pre' }
 
 export const PAGE_LABEL_CONTRACT = [
   { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
@@ -528,7 +531,7 @@ export const SEARCH_DIALOG_LABEL_CONTRACT = [
  * an entry with `per` — how many it owes.
  */
 export const collectLabelContract = (contract) =>
-  contract.map(({ name, selector, source, per, perHas }) => {
+  contract.map(({ name, selector, source, per, perClassPrefix, perHas }) => {
     const found = [...document.querySelectorAll(selector)]
     const named = (element) =>
       (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
@@ -548,7 +551,15 @@ export const collectLabelContract = (contract) =>
       source,
       found: found.length,
       unlabelled: found.filter((element) => !labelOf(element)).length,
-      ...(per ? { owed: [...document.querySelectorAll(per)].filter((owner) => !perHas || owner.querySelector(perHas)).length } : {}),
+      ...(per
+        ? {
+            owed: [...document.querySelectorAll(per)].filter(
+              (owner) =>
+                (!perClassPrefix || [...owner.classList].some((token) => token.startsWith(perClassPrefix))) &&
+                (!perHas || owner.querySelector(perHas)),
+            ).length,
+          }
+        : {}),
     }
   })
 
@@ -569,7 +580,7 @@ export const labelContractProblems = (seen, contract, { article }) => {
       continue
     }
     if (result.found < owed) {
-      const per = entry.per ? `, one per ${entry.per}${entry.perHas ? ` with ${entry.perHas}` : ''}` : ''
+      const per = entry.per ? `, one per code block (${entry.perClassPrefix ?? ''}… with ${entry.perHas ?? 'anything'})` : ''
       problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed}${per} — its label was NOT read`)
     }
     if (result.unlabelled > 0) {
@@ -2284,9 +2295,10 @@ function selfTestCollectLabelContract() {
   const COPIED = '--vp-code-copy-copied-text-content'
   const button = (copied) => element({ title: 'Скопировать код' }, '', { [COPIED]: copied })
   const { per, perHas } = PAGE_LABEL_CONTRACT.find(({ name }) => name === 'code copy button')
-  // What the per selector finds: a code block has the highlighted code inside it, a prose note does not.
-  const codeBlock = () => ({ querySelector: (selector) => (selector === perHas ? {} : null) })
-  const proseNote = () => ({ querySelector: () => null })
+  // What the per selector finds, by its class tokens and whether a <pre> is its direct child.
+  const owner = (classes, directPre) => ({ classList: classes.split(' '), querySelector: (selector) => (selector === perHas && directPre ? {} : null) })
+  const codeBlock = () => owner('language-text vp-adaptive-theme', true)
+  const proseNote = () => owner('language-note', false)
   for (const [owners, buttons, judged, description] of [
     [[codeBlock()], [button('"Скопировано"')], [], 'a code block with its button'],
     [[codeBlock()], [], ['was found 0 time(s), not at least 1', 'was found 0 time(s), not at least 1'], 'a code block whose button vanished'],
@@ -2295,6 +2307,10 @@ function selfTestCollectLabelContract() {
     // Codex's probe: two code blocks and a `<div class="language-note">` paragraph.
     [[codeBlock(), proseNote(), codeBlock()], [button('"Скопировано"'), button('"Скопировано"')], [], 'two code blocks beside a prose note classed language-note'],
     [[codeBlock(), proseNote(), codeBlock()], [button('"Скопировано"')], ['was found 1 time(s), not at least 2', 'was found 1 time(s), not at least 2'], 'a missing button beside a prose note'],
+    // Codex's round-4 probe: an HTML example whose class only contains "language-".
+    [[codeBlock(), owner('plain-language-example', true)], [button('"Скопировано"')], [], 'a code block beside <div class="plain-language-example"><pre>'],
+    // The known limit, pinned: a <pre> wrapped in another element is not a VitePress code block.
+    [[owner('language-text vp-adaptive-theme', false)], [], [], 'a <pre> wrapped inside a language- block (known limit)'],
   ]) {
     const seen = collect({ [per]: owners, '.vp-doc button.copy': buttons }, {}, copy)
     const problems = labelContractProblems(seen, copy, { article: true })
