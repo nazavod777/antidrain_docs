@@ -592,8 +592,10 @@ export const untranslatedLabelProblems = (labels) => {
  * each of the product's places (`places` maps a place to its full URL), with the page's language.
  * Read as rendered text rather than as what is visible at this width: the header button is hidden
  * below 768px and the footer behind every sidebar, and a wrong name there is still the name the
- * next width or page shows. A region that is not found is reported as absent, not skipped.
- * Self-contained, because it is handed to the page.
+ * next width or page shows. A region that is not found is reported as absent, not skipped. A link
+ * goes to a place when its URL, normalised the way the browser resolves it, is the place's: the
+ * `href` as written is not compared, because `https://ANTIDRAIN.me:443/workspace` goes to the same
+ * page and was reported as no link at all. Self-contained, because it is handed to the page.
  */
 export const collectChromeText = (places) => ({
   lang: document.documentElement.getAttribute('lang') ?? '',
@@ -605,11 +607,18 @@ export const collectChromeText = (places) => ({
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     const parts = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent)
+    const normalised = (url) => {
+      try {
+        return new URL(url, document.baseURI).href
+      } catch {
+        return null
+      }
+    }
     const links = Object.fromEntries(
       Object.entries(places).map(([place, href]) => [
         place,
         [...element.querySelectorAll('a')]
-          .filter((link) => link.getAttribute('href') === href)
+          .filter((link) => link.hasAttribute('href') && normalised(link.getAttribute('href')) === normalised(href))
           .map((link) => link.textContent.replace(/\s+/g, ' ').trim()),
       ]),
     )
@@ -2276,6 +2285,42 @@ function selfTestCollectLabelContract() {
   }
 }
 
+/**
+ * The chrome collector, against a stand-in document: which footer links it counts as going to a
+ * place. The same URL written differently counts; another path, a query or no href does not.
+ */
+function selfTestCollectChromeText() {
+  const link = (href, text) => ({ hasAttribute: (name) => name === 'href' && href !== null, getAttribute: () => href, textContent: text })
+  const region = (links) => ({ querySelectorAll: () => links })
+  const read = (links) => {
+    const saved = { document: globalThis.document, NodeFilter: globalThis.NodeFilter }
+    globalThis.NodeFilter = { SHOW_TEXT: 4 }
+    globalThis.document = {
+      baseURI: 'https://docs.antidrain.me/en/quick-start/',
+      documentElement: { getAttribute: () => 'en-US' },
+      querySelector: (selector) => (selector === '.VPFooter' ? region(links) : region([])),
+      createTreeWalker: () => ({ nextNode: () => null }),
+    }
+    try {
+      return collectChromeText(PLACE_URLS).regions.find(({ region: name }) => name === 'footer').links.workspace
+    } finally {
+      Object.assign(globalThis, saved)
+    }
+  }
+  for (const [href, counted, description] of [
+    [PLACE_URLS.workspace, true, 'the place\'s URL as written in config.ts'],
+    [PLACE_URLS.workspace.replace('antidrain.me', 'ANTIDRAIN.me:443'), true, 'the same URL with a capitalised host and the default port'],
+    [`${PLACE_URLS.workspace}/`, false, 'another path'],
+    [`${PLACE_URLS.workspace}?from=docs`, false, 'a query'],
+    [null, false, 'no href'],
+  ]) {
+    const seen = read([link(href, 'Workspace')])
+    if ((seen.length === 1) !== counted) {
+      throw new Error(`Layout check self-test failed: a footer link with ${description} was ${counted ? 'not ' : ''}counted — ${JSON.stringify(seen)}`)
+    }
+  }
+}
+
 /** The place-name verdict, on the header and footer this repository rendered before and after the fix. */
 function selfTestChromePlaceNames() {
   const W = PLACE_URLS.workspace
@@ -3029,6 +3074,7 @@ async function runSelfTest() {
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
   selfTestCollectLabelContract()
+  selfTestCollectChromeText()
   selfTestChromePlaceNames()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
