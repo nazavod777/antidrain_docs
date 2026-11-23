@@ -66,6 +66,59 @@ html {
 }
 
 /*
+ * VitePress outranks the rule above on every <button>, so keyboard focus there drew the browser's
+ * own `auto` ring instead of this theme's. It loses on specificity, not on source order, twice:
+ * `button:focus-visible` in VitePress's base.css is (0,1,1) — the hamburger, "Menu", "On this
+ * page", the "extra navigation" flyout, the appearance switch, a code block's copy button — and
+ * `.DocSearch-Button:focus` in VPNavBarSearchButton.vue is (0,2,0), the search button.
+ *
+ * The repeated pseudo-class is specificity padding and nothing else: (0,2,1) beats both, so the
+ * order chunks land in the bundle never decides which ring a reader gets. It names the ring and
+ * its offset only. The rule above also squares the corner to `--radius-sm`, which here would
+ * reshape the 8px search field the moment it took focus; the outline follows the control's own
+ * radius instead.
+ *
+ * Mouse focus keeps no ring: VitePress's `:focus:not(:focus-visible) { outline: none !important }`
+ * on both selectors still applies, and this rule never matches without `:focus-visible`. Forced
+ * colours keep `Highlight`: the vendored (0,7,0) `:focus-visible` rule in tokens.css outranks this.
+ */
+button:focus-visible:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/*
+ * Controls that touch an edge of the viewport cannot have a ring drawn outside them: that side of
+ * the ring is never painted. The ones that fill the nav bar from top to bottom start at y = 0, and
+ * their ring's bottom edge also landed on the bar's divider; the local nav's "Menu" button below
+ * 960px starts at x = 0. These draw the ring inside their own box instead: -4px is the ring's 2px
+ * width plus the usual 2px gap, turned inward, so the ring sits 2px clear of every edge.
+ *
+ * Set as the token, not as `outline-offset`, so every rule that draws the ring agrees — the one
+ * above, the bare `:focus-visible`, and the vendored forced-colours rule, which reads the same
+ * `var(--focus-ring-offset)` and would otherwise move the ring back out and off the screen.
+ *
+ * The search button joins below 768px only. There VitePress draws it as a 55px icon button in a
+ * bar that is shorter than that (`--vp-nav-height`, vp-bridge.css), so it also overhung the bar
+ * by 1.5px at each edge; it takes the bar's height. From 768px it is a 40px field inside the bar
+ * and keeps the outer ring every other field has. The extra class outranks VitePress's own
+ * (0,1,0) `height: 55px` on specificity rather than on where the bundle happens to put it.
+ */
+.VPNavBarTitle .title,
+.VPNavBarHamburger,
+.VPNavBar .VPFlyout > .button,
+.VPLocalNav .menu {
+  --focus-ring-offset: -4px;
+}
+
+@media (max-width: 767px) {
+  .VPNavBarSearch .DocSearch-Button {
+    height: var(--vp-nav-height);
+    --focus-ring-offset: -4px;
+  }
+}
+
+/*
  * Reduced motion. The old GitBook stylesheet declared `transition: none`
  * WITHOUT !important against transitions that had it, so the sidebar, header
  * and prev/next carried on animating for anyone who asked them not to.

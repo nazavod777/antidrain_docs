@@ -32,9 +32,9 @@
  * makes this safe is one-directional: **a targeted run narrows the set of
  * PAGES and never the set of checks per page.** Every targeted page gets full
  * depth, even one the gate only sweeps. The one thing structurally outside a
- * targeted run is the fixed extra passes — reduced motion, forced colours and
- * the open search dialog — and the run says so in its own success line. A
- * targeted run is not the gate.
+ * targeted run is the fixed extra passes — reduced motion, forced colours, the
+ * open search dialog and the header's focus rings by keyboard — and the run
+ * says so in its own success line. A targeted run is not the gate.
  */
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -162,6 +162,27 @@ const SEARCH_DIALOG_SETTLE_MS = 10_000
 /** VitePress's own localStorage key for the "detailed list" toggle in VPLocalSearchBox. */
 const SEARCH_DETAILED_LIST_KEY = 'vitepress:local-search-detailed-list'
 
+/**
+ * The focus-ring pass: Tab through the header, and read the ring every control it lands on draws.
+ * Nothing else here presses a key. axe does not judge what a focus indicator looks like, and
+ * check:contrast reads `--focus-ring` from the token files — it cannot see that a VitePress rule
+ * outranks the `:focus-visible` that applies it. That is exactly how every `<button>` in the header,
+ * the search button included, came to draw the browser's own `auto` ring instead of the theme's:
+ * VitePress's `button:focus-visible` is (0,1,1) and `.DocSearch-Button:focus` is (0,2,0), against
+ * the theme's bare (0,1,0). A VitePress upgrade can reintroduce it without touching a file here.
+ *
+ * The widths are where the header has different controls: 390 has the hamburger and the 55px icon
+ * search button, 1024 the "extra navigation" flyout, 1440 the appearance switch and the search
+ * field. Both themes, because the ring's colour is themed.
+ */
+const FOCUS_RING_URL = '/ru/quick-start/'
+const FOCUS_RING_THEMES = ['dark', 'light']
+const FOCUS_RING_WIDTHS = [390, 1024, 1440]
+/** More Tab presses than the header has controls at any width; the walk stops when focus leaves it. */
+const FOCUS_RING_MAX_TABS = 40
+/** Where the walk counts a control as part of the header. The skip link comes first, before the bar. */
+const FOCUS_RING_REGION = '.VPSkipLink, .VPNav, .VPLocalNav'
+
 /** WCAG 1.4.3: 4.5:1 for text, 3:1 for large text (24px, or 18.66px at weight 700 and up). */
 export const textContrastFloor = (fontSizePx, fontWeight) =>
   fontSizePx >= 24 || (fontSizePx >= 18.66 && fontWeight >= 700) ? 3 : 4.5
@@ -250,6 +271,110 @@ export const readBorderSides = (style) =>
 /** A computed border side that paints: a style other than none/hidden, and a width above zero. */
 export const isDrawnBorder = (style, width) =>
   style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
+
+/**
+ * The focused element's ring, read in the page. Self-contained, because it is handed to the page by
+ * source. `null` when nothing but the body has focus.
+ *
+ * `expected` is the theme's own ring, resolved from `var(--focus-ring)` on a probe element in the
+ * same document, so the verdict compares with the token rather than with a colour written here.
+ * `layers` are the backgrounds the ring is painted over, root first: for a ring outside the control
+ * they stop at its parent, for one drawn inside it they include the control itself.
+ */
+export const collectFocusRingSample = (regionSelector) => {
+  const element = document.activeElement
+  if (!element || element === document.body || element === document.documentElement) return null
+
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;left:-9999px;outline:var(--focus-ring)'
+  document.body.appendChild(probe)
+  const probeStyle = getComputedStyle(probe)
+  const expected = { style: probeStyle.outlineStyle, width: probeStyle.outlineWidth, colour: probeStyle.outlineColor }
+  probe.remove()
+
+  const style = getComputedStyle(element)
+  const rect = element.getBoundingClientRect()
+  const extent = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth)
+  const inside = extent <= 0
+  const layers = []
+  for (let node = inside ? element : element.parentElement; node; node = node.parentElement) {
+    const nodeStyle = getComputedStyle(node)
+    layers.unshift({ background: nodeStyle.backgroundColor, opacity: nodeStyle.opacity })
+  }
+  const label = (element.getAttribute('aria-label') || element.textContent || element.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  return {
+    what: `${element.tagName.toLowerCase()}${element.classList.length ? `.${[...element.classList][0]}` : ''} "${label}"`,
+    inRegion: Boolean(element.closest(regionSelector)),
+    isSearch: element.classList.contains('DocSearch-Button'),
+    focusVisible: element.matches(':focus-visible'),
+    style: style.outlineStyle,
+    width: style.outlineWidth,
+    colour: style.outlineColor,
+    // The ring's outer edge: the border box moved out by offset + width, or in when that is negative.
+    ring: { top: rect.top - extent, left: rect.left - extent, bottom: rect.bottom + extent, right: rect.right + extent },
+    viewport: { width: innerWidth, height: innerHeight },
+    layers,
+    expected,
+  }
+}
+
+/**
+ * The verdict on one walk. `samples` are what `collectFocusRingSample` returned for each control
+ * inside the region, in Tab order. A walk that measured nothing, or never reached the search button
+ * — the control this pass was written for — fails, because a pass that reached nothing would
+ * otherwise report every ring fine.
+ */
+export const judgeFocusRings = (samples) => {
+  const problems = []
+  let lowest = null
+  if (samples.length === 0) {
+    problems.push('Tab never landed on a header control, so no focus ring was measured')
+  } else if (!samples.some((sample) => sample.isSearch)) {
+    problems.push('Tab never reached the search button, so its focus ring was NOT measured')
+  }
+  for (const sample of samples) {
+    const { expected } = sample
+    if (!sample.focusVisible) {
+      problems.push(`${sample.what}: took keyboard focus without matching :focus-visible, so no ring rule applies to it`)
+      continue
+    }
+    if (sample.style !== expected.style || sample.width !== expected.width || sample.colour !== expected.colour) {
+      problems.push(
+        `${sample.what}: draws "${sample.style} ${sample.width} ${sample.colour}", not the theme's ` +
+          `"${expected.style} ${expected.width} ${expected.colour}" — a rule outranks :focus-visible on it`,
+      )
+      continue
+    }
+    const { ring, viewport } = sample
+    const clipped = [
+      ring.top < 0 ? 'top' : null,
+      ring.left < 0 ? 'left' : null,
+      ring.bottom > viewport.height ? 'bottom' : null,
+      ring.right > viewport.width ? 'right' : null,
+    ].filter(Boolean)
+    if (clipped.length) {
+      problems.push(
+        `${sample.what}: its ring runs off the viewport at the ${clipped.join(' and ')} edge, so that side ` +
+          'is never painted — draw it inside the control (see base.css)',
+      )
+      continue
+    }
+    const colour = parseComputedColour(sample.colour)
+    const layers = sample.layers.map(({ background, opacity }) =>
+      ({ background: parseComputedColour(background), opacity: Number(opacity) }))
+    if (!colour || layers.some((layer) => !layer.background || Number.isNaN(layer.opacity))) {
+      problems.push(`${sample.what}: a ring or background colour could not be parsed, so its contrast was NOT measured`)
+      continue
+    }
+    const { text: painted, ground } = compositePixel(layers, colour)
+    const ratio = contrastRatio(painted, ground)
+    if (!lowest || ratio < lowest.ratio) lowest = { ratio, what: sample.what }
+    if (ratio < BOUNDARY_CONTRAST_FLOOR) {
+      problems.push(`${sample.what}: its ring is ${ratio.toFixed(2)}:1 on what it is painted over, floor is ${BOUNDARY_CONTRAST_FLOOR}:1`)
+    }
+  }
+  return { problems, lowest, measured: samples.length }
+}
 
 /**
  * Whether the pass reached the state it exists for, judged from what was MEASURED rather than from
@@ -682,17 +807,18 @@ const navigationsAtDepth = (depth) => THEMES.reduce((sum, theme) => sum + depth.
  * differs from this. Counted rather than inferred, because an old success line reported 80 while
  * the script did 81 — the reduced-motion pass was never added to the tally.
  */
-export const plannedNavigations = ({ pages, withReducedMotion, withForcedColors, withSearchDialog }) =>
+export const plannedNavigations = ({ pages, withReducedMotion, withForcedColors, withSearchDialog, withFocusRing }) =>
   pages.reduce((sum, page) => sum + navigationsAtDepth(page.depth), 0) +
   (withReducedMotion ? 1 : 0) +
   (withForcedColors ? FORCED_COLORS_THEMES.length : 0) +
-  (withSearchDialog ? SEARCH_DIALOG_THEMES.length : 0)
+  (withSearchDialog ? SEARCH_DIALOG_THEMES.length : 0) +
+  (withFocusRing ? FOCUS_RING_THEMES.length * FOCUS_RING_WIDTHS.length : 0)
 
 /**
  * The run, as an ordered list of navigations. The order is page, then theme, then width, then the
  * fixed passes — and it is the order findings print in, whatever order the pool finishes them.
  */
-export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSearchDialog }) => {
+export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSearchDialog, withFocusRing }) => {
   const tasks = []
   for (const { url, label, depth } of pages) {
     for (const theme of THEMES) {
@@ -710,6 +836,13 @@ export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSear
   if (withSearchDialog) {
     for (const theme of SEARCH_DIALOG_THEMES) {
       tasks.push({ kind: 'search-dialog', url: SEARCH_DIALOG_URL, theme, width: SEARCH_DIALOG_WIDTH })
+    }
+  }
+  if (withFocusRing) {
+    for (const theme of FOCUS_RING_THEMES) {
+      for (const width of FOCUS_RING_WIDTHS) {
+        tasks.push({ kind: 'focus-ring', url: FOCUS_RING_URL, theme, width })
+      }
     }
   }
   return tasks
@@ -781,6 +914,7 @@ export const parseSelection = (argv, gatePages, allPageUrls = ALL_PAGE_URLS) => 
     withReducedMotion: true,
     withForcedColors: true,
     withSearchDialog: true,
+    withFocusRing: true,
     escalations,
   }
   if (!sawSelector || argv.includes(ALL_FLAG)) return full
@@ -793,6 +927,7 @@ export const parseSelection = (argv, gatePages, allPageUrls = ALL_PAGE_URLS) => 
     withReducedMotion: false,
     withForcedColors: false,
     withSearchDialog: false,
+    withFocusRing: false,
     escalations,
   }
 }
@@ -838,6 +973,11 @@ export const notCoveredLines = (selection, { gatePages, allPageUrls }) => {
       'NOT covered by a targeted run: the search-dialog pass — a fixed extra pass on ' +
         `${SEARCH_DIALOG_URL} that opens local search and measures every text in it composited ` +
         'through opacity, which neither axe nor check:contrast can see.',
+    )
+    lines.push(
+      'NOT covered by a targeted run: the focus-ring pass — a fixed extra pass on ' +
+        `${FOCUS_RING_URL} that Tabs through the header and reads the ring each control really draws, ` +
+        'which no other check here does by keyboard.',
     )
   }
   if (selection.mode === 'escalated') {
@@ -958,6 +1098,9 @@ const where = (task) => {
   }
   if (task.kind === 'search-dialog') {
     return `search dialog open, ${task.theme} theme, ${task.width}px ${task.url}`
+  }
+  if (task.kind === 'focus-ring') {
+    return `keyboard focus through the header, ${task.theme} theme, ${task.width}px ${task.url}`
   }
   return `${task.theme} ${task.width}px ${task.url}  (${task.label})`
 }
@@ -1246,11 +1389,49 @@ const runSearchDialogTask = async (task, { browser, base }) => {
   }
 }
 
+/**
+ * The header, by keyboard — see FOCUS_RING_URL. Tab from the top of the page until focus leaves the
+ * header, reading the ring of every control on the way.
+ */
+const runFocusRingTask = async (task, { browser, base }) => {
+  const { theme, width, url } = task
+  const findings = []
+  const fail = (message) => findings.push(message)
+
+  const context = await browser.newContext({ colorScheme: theme })
+  try {
+    await context.addInitScript(themeInitScript(theme))
+    const page = await context.newPage()
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
+    const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+    if (dark !== (theme === 'dark')) fail(`theme not applied before measuring (html.dark=${dark})`)
+
+    const samples = []
+    for (let press = 0; press < FOCUS_RING_MAX_TABS; press++) {
+      await page.keyboard.press('Tab')
+      const sample = await page.evaluate(
+        `(${collectFocusRingSample})(${JSON.stringify(FOCUS_RING_REGION)})`,
+      )
+      if (!sample) continue
+      if (!sample.inRegion) break
+      samples.push(sample)
+    }
+
+    const verdict = judgeFocusRings(samples)
+    for (const problem of verdict.problems) fail(problem)
+    return { findings, navigations: 1, rings: { measured: verdict.measured, lowest: verdict.lowest } }
+  } finally {
+    await context.close().catch(() => {})
+  }
+}
+
 const TASK_RUNNERS = {
   layout: runLayoutTask,
   'reduced-motion': runReducedMotionTask,
   'forced-colors': runForcedColorsTask,
   'search-dialog': runSearchDialogTask,
+  'focus-ring': runFocusRingTask,
 }
 
 /**
@@ -1438,6 +1619,56 @@ const proveTeardown = () =>
       done(teardownProblems({ timedOut, code, signal, stderr }))
     })
   })
+
+/**
+ * The focus-ring verdict, on the defects that made it: the browser's `auto` ring VitePress gives every
+ * `<button>`, and a ring drawn outside a control that starts at the top of the viewport. The colours
+ * are the dark theme's ring (#4fdcc0) and page (#0c0d10); the clean case is the search field at 1440.
+ */
+function selfTestFocusRingVerdict() {
+  const expected = { style: 'solid', width: '2px', colour: 'rgb(79, 220, 192)' }
+  const page = [{ background: 'rgb(12, 13, 16)', opacity: '1' }]
+  const ring = (extra = {}) => ({
+    what: 'button.DocSearch-Button "Search"',
+    inRegion: true,
+    isSearch: true,
+    focusVisible: true,
+    ...expected,
+    ring: { top: 10, left: 328, bottom: 58, right: 483 },
+    viewport: { width: 1440, height: 900 },
+    layers: page,
+    expected,
+    ...extra,
+  })
+
+  const clean = judgeFocusRings([ring()])
+  if (clean.problems.length !== 0 || clean.lowest?.ratio.toFixed(2) !== '11.41') {
+    throw new Error(`Layout check self-test failed: the theme's own ring on the page was judged ${JSON.stringify(clean)}`)
+  }
+  const cases = [
+    // The defect itself, with the values Chromium computed for it.
+    [[ring({ style: 'auto', width: '5px', colour: 'rgb(238, 238, 238)' })], 'draws "auto 5px rgb(238, 238, 238)", not the theme\'s', 'the browser\'s own ring'],
+    [[ring({ colour: 'rgb(16, 16, 16)' })], 'a rule outranks :focus-visible', 'a ring in another colour'],
+    // The 390px icon button before it took the bar's height: y = -1.5, ring 4px outside it.
+    [[ring({ ring: { top: -5.5, left: 125, bottom: 57.5, right: 181 }, viewport: { width: 390, height: 900 } })], 'off the viewport at the top edge', 'a ring above the viewport'],
+    [[ring({ ring: { top: 10, left: 380, bottom: 58, right: 394 }, viewport: { width: 390, height: 900 } })], 'at the right edge', 'a ring past the right edge'],
+    [[ring({ layers: [{ background: 'rgb(79, 220, 192)', opacity: '1' }] })], 'floor is 3:1', 'a ring on its own colour'],
+    [[ring({ focusVisible: false })], 'without matching :focus-visible', 'keyboard focus that is not focus-visible'],
+    [[ring({ colour: 'oklch(0.8 0.1 170)', expected: { ...expected, colour: 'oklch(0.8 0.1 170)' } })], 'could not be parsed', 'a colour the reader cannot parse'],
+    [[], 'Tab never landed on a header control', 'a walk that measured nothing'],
+    [[ring({ isSearch: false })], 'never reached the search button', 'a walk that missed the search button'],
+  ]
+  for (const [samples, fragment, description] of cases) {
+    const { problems } = judgeFocusRings(samples)
+    if (!problems.some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(problems)}`)
+    }
+  }
+  // A ring drawn inside a control that fills the bar is the repair, and must not read as clipped.
+  if (judgeFocusRings([ring({ ring: { top: 2, left: 2, bottom: 50, right: 46 } })]).problems.length !== 0) {
+    throw new Error('Layout check self-test failed: a ring drawn inside its control was rejected')
+  }
+}
 
 function expectFailure(handler, expectedFragment, description) {
   try {
@@ -1814,9 +2045,11 @@ async function runSelfTest() {
   }
 
   // The real tally: 10 layout types x (6 dark + 2 light), every other URL x (3 dark + 2 light),
-  // 1 reduced-motion pass, 2 forced-colours passes and 2 search-dialog passes. The arithmetic and the
-  // enumeration are two derivations of one number, and the run refuses to start when they disagree.
-  const expectedGate = 10 * 8 + (ALL_PAGE_URLS.length - 10) * 5 + 5
+  // 1 reduced-motion pass, 2 forced-colours passes, 2 search-dialog passes and 6 focus-ring passes
+  // (2 themes x 3 widths). The arithmetic and the enumeration are two derivations of one number, and
+  // the run refuses to start when they disagree.
+  const FIXED_PASSES = 11
+  const expectedGate = 10 * 8 + (ALL_PAGE_URLS.length - 10) * 5 + FIXED_PASSES
   const gatePlan = planTasks(gate)
   if (plannedNavigations(gate) !== expectedGate || gatePlan.length !== expectedGate) {
     throw new Error(
@@ -1837,20 +2070,33 @@ async function runSelfTest() {
   if (firstPage.map((task) => `${task.theme}${task.width}`).join() !== 'dark390,dark480,dark768,dark1024,dark1280,dark1440,light390,light1440') {
     throw new Error(`Layout check self-test failed: plan order is ${firstPage.map((t) => `${t.theme}${t.width}`)}`)
   }
-  const fixedOrder = 'reduced-motion,forced-colors,forced-colors,search-dialog,search-dialog'
-  if (gatePlan.slice(-5).map((task) => task.kind).join() !== fixedOrder) {
-    throw new Error('Layout check self-test failed: the fixed passes are not the last five navigations')
+  const fixedOrder = [
+    'reduced-motion', 'forced-colors', 'forced-colors', 'search-dialog', 'search-dialog',
+    ...Array(6).fill('focus-ring'),
+  ].join()
+  if (gatePlan.slice(-FIXED_PASSES).map((task) => task.kind).join() !== fixedOrder) {
+    throw new Error(`Layout check self-test failed: the fixed passes are not the last ${FIXED_PASSES} navigations`)
   }
-  if (gatePlan.slice(-2).map((task) => task.theme).join() !== 'dark,light') {
+  const ofKind = (kind) => gatePlan.filter((task) => task.kind === kind)
+  if (ofKind('search-dialog').map((task) => task.theme).join() !== 'dark,light') {
     throw new Error('Layout check self-test failed: the search-dialog pass does not cover both themes')
   }
   if (!gate.withSearchDialog) {
     throw new Error('Layout check self-test failed: the gate does not run the search-dialog pass')
   }
+  // The focus-ring pass needs the narrow header — the hamburger and the icon search button exist only
+  // there — and both themes, because the ring's colour is themed.
+  const ringPlan = ofKind('focus-ring').map((task) => `${task.theme}${task.width}`).join()
+  if (ringPlan !== 'dark390,dark1024,dark1440,light390,light1024,light1440') {
+    throw new Error(`Layout check self-test failed: the focus-ring pass plans ${ringPlan}`)
+  }
+  if (!gate.withFocusRing) {
+    throw new Error('Layout check self-test failed: the gate does not run the focus-ring pass')
+  }
   // The fixed passes have to be countable independently, or a forced-colours pass that stopped
   // running would be absorbed by the page arithmetic.
-  if (plannedNavigations({ pages: [], withReducedMotion: true, withForcedColors: true, withSearchDialog: true }) !== 5) {
-    throw new Error('Layout check self-test failed: the fixed passes are not five navigations')
+  if (plannedNavigations({ pages: [], withReducedMotion: true, withForcedColors: true, withSearchDialog: true, withFocusRing: true }) !== FIXED_PASSES) {
+    throw new Error(`Layout check self-test failed: the fixed passes are not ${FIXED_PASSES} navigations`)
   }
   for (const task of gatePlan) {
     if (!TASK_RUNNERS[task.kind]) throw new Error(`Layout check self-test failed: no runner for a ${task.kind} task`)
@@ -1868,6 +2114,9 @@ async function runSelfTest() {
   }
   if (targeted.withSearchDialog) {
     throw new Error('Layout check self-test failed: a targeted run kept the search-dialog pass')
+  }
+  if (targeted.withFocusRing) {
+    throw new Error('Layout check self-test failed: a targeted run kept the focus-ring pass')
   }
   // Narrowing pages never narrows checks: a page the gate only sweeps gets full depth when named.
   if (planTasks(targeted).length !== 8 || plannedNavigations(targeted) !== 8) {
@@ -1899,6 +2148,10 @@ async function runSelfTest() {
   // prose.css is where the dialog's fixes live, and it escalates the same way.
   if (!parseSelection([CHANGED_FLAG, 'docs/.vitepress/theme/prose.css'], GATE_PAGES).withSearchDialog) {
     throw new Error('Layout check self-test failed: a prose.css change did not run the search-dialog pass')
+  }
+  // base.css is where the ring rules live, so a change there has to run the pass that reads them.
+  if (!parseSelection([CHANGED_FLAG, 'docs/.vitepress/theme/base.css'], GATE_PAGES).withFocusRing) {
+    throw new Error('Layout check self-test failed: a base.css change did not run the focus-ring pass')
   }
   const mixed = parseSelection([CHANGED_FLAG, 'docs/ru/faq.md', 'docs/.vitepress/theme/base.css'], GATE_PAGES)
   if (mixed.mode !== 'escalated' || mixed.pages.length !== ALL_PAGE_URLS.length) {
@@ -1959,8 +2212,15 @@ async function runSelfTest() {
   if (gateLines.some((l) => l.includes('search-dialog pass'))) {
     throw new Error('Layout check self-test failed: the gate claims to skip the search-dialog pass')
   }
+  if (!targetedLines.some((l) => l.includes('focus-ring pass') && l.includes('by keyboard'))) {
+    throw new Error('Layout check self-test failed: the skipped focus-ring pass is not named exactly')
+  }
+  if (gateLines.some((l) => l.includes('focus-ring pass'))) {
+    throw new Error('Layout check self-test failed: the gate claims to skip the focus-ring pass')
+  }
 
   selfTestSearchDialogVerdict()
+  selfTestFocusRingVerdict()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
   // CTA before and after the tokens.css fix — 3 while the label was lost, 241 once repaired — plus
@@ -2034,6 +2294,7 @@ const summaryLine = (selection, navigations, concurrency) => {
     selection.withReducedMotion ? 'one prefers-reduced-motion pass' : null,
     selection.withForcedColors ? `${FORCED_COLORS_THEMES.length} forced-colors passes` : null,
     selection.withSearchDialog ? `${SEARCH_DIALOG_THEMES.length} search-dialog passes` : null,
+    selection.withFocusRing ? `${FOCUS_RING_THEMES.length * FOCUS_RING_WIDTHS.length} focus-ring passes` : null,
   ].filter(Boolean)
   const listed = fixed.length > 1 ? `${fixed.slice(0, -1).join(', ')} and ${fixed.at(-1)}` : fixed.join('')
   return (
@@ -2139,6 +2400,21 @@ async function main() {
     console.log(
       `  search dialog: open on "${SEARCH_DIALOG_QUERY}" in ${SEARCH_DIALOG_THEMES.join(' and ')}, every text and ` +
         `both boundaries measured composited — ${measured.join('; ')}.`,
+    )
+  }
+  if (selection.withFocusRing) {
+    const rings = tasks
+      .map((task, index) => ({ task, rings: results[index]?.rings }))
+      .filter(({ task, rings }) => task.kind === 'focus-ring' && rings)
+    const controls = rings.reduce((sum, { rings }) => sum + rings.measured, 0)
+    const lowest = rings
+      .map(({ task, rings }) => ({ task, ...rings.lowest }))
+      .filter(({ ratio }) => ratio !== undefined)
+      .sort((a, b) => a.ratio - b.ratio)[0]
+    console.log(
+      `  focus ring: Tab through the header in ${FOCUS_RING_THEMES.join(' and ')} at ` +
+        `${FOCUS_RING_WIDTHS.join('/')}, ${controls} focus stop(s), every one the theme's ring and none off ` +
+        `the viewport — lowest ${lowest ? `${lowest.ratio.toFixed(2)}:1 (${lowest.what}, ${lowest.task.theme} ${lowest.task.width}px)` : 'not measured'}.`,
     )
   }
   for (const line of notCoveredLines(selection, { gatePages: GATE_PAGES, allPageUrls: ALL_PAGE_URLS })) {

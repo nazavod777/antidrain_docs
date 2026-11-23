@@ -323,6 +323,17 @@ from what was measured, not from what the DOM holds. See `TESTING.md`.
 - Every animation neutralised under `prefers-reduced-motion`, and the resting
   visual restated so nothing disappears.
 
+Two things about the ring are specific to this theme, and `base.css` carries the mechanism:
+
+- **VitePress outranks a bare `:focus-visible` on every `<button>`** — its own
+  `button:focus-visible` and `.DocSearch-Button:focus` draw the browser's `auto` ring. `base.css`
+  restates the theme's ring for buttons on specificity, not on bundle order.
+- **A control that touches the viewport's edge draws its ring inside itself**
+  (`--focus-ring-offset: -4px` on that control) — the ones that fill the nav bar, and the local
+  nav's "Menu" button: a ring outside them loses the side that is off the screen.
+
+`check:layout`'s focus-ring pass Tabs through the header and fails on either — see `TESTING.md`.
+
 ## Checks
 
 `npm run check:contrast` verifies every text/surface pair in both themes and
