@@ -18,6 +18,25 @@ import type { Plugin } from 'vite'
  * AGENTS.md.
  */
 
+/** The product the docs' chrome links to. */
+export const APP = 'https://antidrain.me'
+
+/**
+ * The two places in the product the header and the footer link to, named as the site names them —
+ * copied from `src/constants/translations/` in antidrain_site, never written here: `nav.workspace`
+ * and `nav.referral` (appChrome.ts), and the header button from `notFound.openWorkspace`
+ * (notFound.ts). The docs used to have names of their own, "Open workspace" / «Открыть workspace»
+ * and "workspace · affiliate" in both locales. `config.ts` builds the header and the footer from
+ * this, and `check:layout` reads what they render against it, link by link.
+ */
+export const PLACES = {
+  en: { openWorkspace: 'Open Workspace', workspace: 'Workspace', referral: 'Affiliate Program' },
+  ru: { openWorkspace: 'Открыть рабочую область', workspace: 'Рабочая область', referral: 'Партнёрская программа' },
+} as const
+
+/** Where each place lives, relative to APP. */
+export const PLACE_PATHS = { workspace: '/workspace', referral: '/affiliate' } as const
+
 /** The labels VitePress hardcodes, as `themeConfig.chromeLabels` — read by the transform below. */
 export interface ChromeLabels {
   /** The header's link list (`VPNavBarMenu`, visually hidden). */

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { defineConfigWithTheme, type DefaultTheme, type MarkdownOptions } from 'vitepress'
 import {
+  APP,
   CODE_COPY_TITLE,
+  PLACES,
+  PLACE_PATHS,
   RU_CHROME_LABELS,
   RU_LANG_MENU_LABEL,
   RU_SEARCH_KEY_LABELS,
@@ -15,7 +18,6 @@ import { slugify } from './slugify'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
 
 const SITE = 'https://docs.antidrain.me'
-const APP = 'https://antidrain.me'
 
 // GROUPS and LABELS live in ./pages.ts, which check-urls.mjs, check-layout.mjs
 // and check-slugs.mjs also read. Importing it here is what makes those three
@@ -140,22 +142,10 @@ function localiseCodeCopyTitle(md: MarkdownIt) {
   }
 }
 
-/**
- * The two places in the product the header and the footer link to, named as the site names them —
- * copied from `src/constants/translations/` in antidrain_site, never written here: `nav.workspace`
- * and `nav.referral` (appChrome.ts), and the CTA from `notFound.openWorkspace` (notFound.ts). The
- * docs used to have names of their own, "Open workspace" / «Открыть workspace» and
- * "workspace · affiliate" in both locales. `check:layout` fails on either coming back.
- */
-const PLACES = {
-  en: { openWorkspace: 'Open Workspace', workspace: 'Workspace', referral: 'Affiliate Program' },
-  ru: { openWorkspace: 'Открыть рабочую область', workspace: 'Рабочая область', referral: 'Партнёрская программа' },
-} as const satisfies Record<Locale, Record<string, string>>
-
-const workspaceNav = (lang: Locale) => [{ text: PLACES[lang].openWorkspace, link: `${APP}/workspace` }]
+const workspaceNav = (lang: Locale) => [{ text: PLACES[lang].openWorkspace, link: `${APP}${PLACE_PATHS.workspace}` }]
 
 const footerFor = (lang: Locale) => ({
-  message: `<a href="${APP}">antidrain.me</a> · <a href="${APP}/workspace">${PLACES[lang].workspace}</a> · <a href="${APP}/affiliate">${PLACES[lang].referral}</a>`,
+  message: `<a href="${APP}">antidrain.me</a> · <a href="${APP}${PLACE_PATHS.workspace}">${PLACES[lang].workspace}</a> · <a href="${APP}${PLACE_PATHS.referral}">${PLACES[lang].referral}</a>`,
   copyright: 'AntiDrain',
 })
 

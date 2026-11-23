@@ -44,6 +44,7 @@ import { createRequire } from 'node:module'
 import { join, resolve, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ALL_PAGE_URLS, urlForPath } from '../pages.ts'
+import { APP, PLACES, PLACE_PATHS } from '../chromeLabels.ts'
 // The browser choice, and the refusal that goes with it, live in the card renderer — see the long
 // note on `launchCandidates` there for why this gate imports a generator rather than keeping a
 // second copy of the same decision. Importing it runs nothing: playwright is loaded inside its
@@ -474,48 +475,79 @@ export const untranslatedLabelProblems = (labels) => {
 }
 
 /**
- * The text the header and the footer render — the bar, the CTA in it, the footer's links — with
- * the language each is in. Read as rendered text rather than as what is visible at this width: the
- * header CTA is hidden below 768px and the footer behind every sidebar, and a wrong name there is
- * still the name the next width or page shows. Self-contained, because it is handed to the page.
+ * The header and the footer, as rendered: each one's text, and the text of every link it holds to
+ * each of the product's places (`places` maps a place to its full URL), with the page's language.
+ * Read as rendered text rather than as what is visible at this width: the header button is hidden
+ * below 768px and the footer behind every sidebar, and a wrong name there is still the name the
+ * next width or page shows. A region that is not found is reported as absent, not skipped.
+ * Self-contained, because it is handed to the page.
  */
-export const collectChromeText = () =>
-  [...document.querySelectorAll('.VPNav, .VPFooter')].map((region) => {
+export const collectChromeText = (places) => ({
+  lang: document.documentElement.getAttribute('lang') ?? '',
+  regions: [['header', '.VPNav'], ['footer', '.VPFooter']].map(([region, selector]) => {
+    const element = document.querySelector(selector)
+    if (!element) return { region, present: false, text: '', links: {} }
     // Text node by text node, so two blocks with no space between them ("…affiliate" then
     // "AntiDrain") do not run together into one word that no boundary can find.
-    const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT)
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     const parts = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent)
-    return {
-      region: region.classList.contains('VPFooter') ? 'footer' : 'header',
-      text: parts.join(' ').replace(/\s+/g, ' ').trim(),
-      lang: region.closest('[lang]')?.getAttribute('lang') ?? '',
-    }
-  })
+    const links = Object.fromEntries(
+      Object.entries(places).map(([place, href]) => [
+        place,
+        [...element.querySelectorAll('a')]
+          .filter((link) => link.getAttribute('href') === href)
+          .map((link) => link.textContent.replace(/\s+/g, ' ').trim()),
+      ]),
+    )
+    return { region, present: true, text: parts.join(' ').replace(/\s+/g, ' ').trim(), links }
+  }),
+})
+
+/** Each place's full URL, as the header and the footer link to it. */
+export const PLACE_URLS = Object.fromEntries(Object.entries(PLACE_PATHS).map(([place, path]) => [place, `${APP}${path}`]))
 
 /**
- * The header and the footer name two places in the product, and they name them as the site does
- * (`nav.workspace`, `nav.referral`, `notFound.openWorkspace` in its translation catalogs): "Рабочая
- * область" and "Партнёрская программа" in Russian, "Workspace" and "Affiliate Program" in English.
- * The docs had a name of their own for both — "Открыть workspace" and "workspace · affiliate" on
- * every Russian page, "Open workspace" and "workspace · affiliate" on every English one. So a
- * Russian chrome may not hold either Latin word at all, and an English one may not hold them in
- * lower case, which is how the docs' own name was written and the site's never is.
+ * The header and the footer name two places in the product exactly as the site does — `PLACES` in
+ * chromeLabels.ts, copied from its catalogs — link by link: the footer's link to each place, and on
+ * an article the header button. Exact, because a ban on the two old words let any other wrong name
+ * through ("Dashboard · Rewards" passed), and present, because a region that was not found used to
+ * read as an empty list that passed. The old words stay banned across the whole text as well: in
+ * Latin on a Russian page, in lower case on an English one, which is how the docs' own names were
+ * written and the site's never are.
  */
 const PLACE_WORDS_IN_LATIN = /\b(workspace|affiliate)\b/gi
 const PLACE_WORDS_LOWER_CASE = /\b(workspace|affiliate)\b/g
 
-export const chromePlaceNameProblems = (regions) => {
+export const chromePlaceNameProblems = ({ lang, regions }, { article }) => {
   const problems = []
-  for (const { region, text, lang } of regions) {
-    const russian = /^ru\b/i.test(lang)
-    const found = text.match(russian ? PLACE_WORDS_IN_LATIN : PLACE_WORDS_LOWER_CASE)
+  const russian = /^ru\b/i.test(lang)
+  const names = PLACES[russian ? 'ru' : 'en']
+  const owed = {
+    header: { workspace: article ? names.openWorkspace : null },
+    footer: { workspace: names.workspace, referral: names.referral },
+  }
+  for (const region of ['header', 'footer']) {
+    const seen = regions.find((candidate) => candidate.region === region)
+    if (!seen?.present) {
+      problems.push(`the ${region} was not found, so the names of the product's places were NOT read`)
+      continue
+    }
+    for (const [place, name] of Object.entries(owed[region])) {
+      const texts = seen.links[place] ?? []
+      if (name === null) continue
+      if (texts.length === 0) problems.push(`the ${region} has no link to ${PLACE_URLS[place]} — it should say "${name}"`)
+      for (const text of texts) {
+        if (text !== name) problems.push(`the ${region} calls ${PLACE_URLS[place]} "${text}" — the site says "${name}"`)
+      }
+    }
+    const found = seen.text.match(russian ? PLACE_WORDS_IN_LATIN : PLACE_WORDS_LOWER_CASE)
     if (!found) continue
     const words = [...new Set(found)].map((word) => `"${word}"`).join(', ')
     problems.push(
       russian
-        ? `the ${region} names ${words} in Latin on a Russian page — the site says «Рабочая область» / «Партнёрская программа»: "${text.slice(0, 120)}"`
-        : `the ${region} names ${words} in lower case — the site says "Workspace" / "Affiliate Program": "${text.slice(0, 120)}"`,
+        ? `the ${region} names ${words} in Latin on a Russian page — the site says «${names.workspace}» / «${names.referral}»: "${seen.text.slice(0, 120)}"`
+        : `the ${region} names ${words} in lower case — the site says "${names.workspace}" / "${names.referral}": "${seen.text.slice(0, 120)}"`,
     )
   }
   return problems
@@ -1465,7 +1497,8 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
       for (const problem of untranslatedLabelProblems(labels)) fail(problem)
       const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
       for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: expectsHeadings(url) })) fail(problem)
-      for (const problem of chromePlaceNameProblems(await page.evaluate(`(${collectChromeText})()`))) fail(problem)
+      const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS)})`)
+      for (const problem of chromePlaceNameProblems(chrome, { article: expectsHeadings(url) })) fail(problem)
     }
 
     for (const problem of consoleProblems) fail(problem)
@@ -2001,27 +2034,44 @@ function selfTestSpokenLabels() {
   }
 }
 
-/** The place-name verdict, on the header and footer text this repository rendered before the fix. */
+/** The place-name verdict, on the header and footer this repository rendered before and after the fix. */
 function selfTestChromePlaceNames() {
-  const clean = [
-    { region: 'header', lang: 'ru', text: 'AntiDrain Поиск Основная навигация Открыть рабочую область EN RU' },
-    { region: 'footer', lang: 'ru', text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain' },
-    { region: 'header', lang: 'en', text: 'AntiDrain Search Main Navigation Open Workspace EN RU' },
-    { region: 'footer', lang: 'en', text: 'antidrain.me · Workspace · Affiliate Program AntiDrain' },
-  ]
-  if (chromePlaceNameProblems(clean).length !== 0) {
-    throw new Error(`Layout check self-test failed: the site's names were judged ${JSON.stringify(chromePlaceNameProblems(clean))}`)
+  const W = PLACE_URLS.workspace
+  const R = PLACE_URLS.referral
+  const page = (lang, header, footer) => ({
+    lang,
+    regions: [
+      header ? { region: 'header', present: true, ...header } : { region: 'header', present: false, text: '', links: {} },
+      footer ? { region: 'footer', present: true, ...footer } : { region: 'footer', present: false, text: '', links: {} },
+    ],
+  })
+  const ruHeader = { text: 'AntiDrain Поиск Основная навигация Открыть рабочую область EN RU', links: { workspace: ['Открыть рабочую область'], referral: [] } }
+  const ruFooter = { text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain', links: { workspace: ['Рабочая область'], referral: ['Партнёрская программа'] } }
+  const enHeader = { text: 'AntiDrain Search Main Navigation Open Workspace EN RU', links: { workspace: ['Open Workspace'], referral: [] } }
+  const enFooter = { text: 'antidrain.me · Workspace · Affiliate Program AntiDrain', links: { workspace: ['Workspace'], referral: ['Affiliate Program'] } }
+  const rootHeader = { text: 'AntiDrain Main Navigation EN RU', links: { workspace: [], referral: [] } }
+  for (const [seen, article, description] of [
+    [page('ru', ruHeader, ruFooter), true, 'a Russian article'],
+    [page('en', enHeader, enFooter), true, 'an English article'],
+    [page('en', rootHeader, enFooter), false, 'the root picker, which has no header button'],
+  ]) {
+    const judged = chromePlaceNameProblems(seen, { article })
+    if (judged.length !== 0) throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
   }
   const cases = [
-    [{ region: 'header', lang: 'ru', text: 'Основная навигация Открыть workspace' }, 'header names "workspace" in Latin', 'the Russian CTA'],
-    [{ region: 'footer', lang: 'ru-RU', text: 'antidrain.me · workspace · affiliate' }, '"workspace", "affiliate" in Latin', 'the Russian footer'],
-    [{ region: 'header', lang: 'ru', text: 'Открыть Workspace' }, 'in Latin on a Russian page', 'a capitalised Latin word on a Russian page'],
-    [{ region: 'header', lang: 'en', text: 'Main Navigation Open workspace' }, 'header names "workspace" in lower case', 'the English CTA'],
-    [{ region: 'footer', lang: 'en', text: 'antidrain.me · workspace · affiliate' }, '"workspace", "affiliate" in lower case', 'the English footer'],
+    [page('ru', { text: 'Основная навигация Открыть workspace', links: { workspace: ['Открыть workspace'] } }, ruFooter), `the header calls ${W} "Открыть workspace"`, 'the old Russian header button'],
+    [page('ru-RU', ruHeader, { text: 'antidrain.me · workspace · affiliate', links: { workspace: ['workspace'], referral: ['affiliate'] } }), '"workspace", "affiliate" in Latin', 'the old Russian footer'],
+    [page('en', { text: 'Main Navigation Open workspace', links: { workspace: ['Open workspace'] } }, enFooter), 'header names "workspace" in lower case', 'the old English header button'],
+    [page('en', enHeader, { text: 'antidrain.me · Dashboard · Rewards', links: { workspace: ['Dashboard'], referral: ['Rewards'] } }), `the footer calls ${R} "Rewards"`, 'wrong names with neither old word'],
+    [page('en', enHeader, { text: 'antidrain.me', links: { workspace: [], referral: [] } }), `the footer has no link to ${W}`, 'a footer that lost its links'],
+    [page('ru', ruHeader, null), 'the footer was not found', 'a page whose footer is gone'],
+    [page('en', null, enFooter), 'the header was not found', 'a page whose header is gone'],
+    [page('ru', rootHeader, ruFooter), `the header has no link to ${W}`, 'an article with no header button'],
   ]
-  for (const [region, fragment, description] of cases) {
-    if (!chromePlaceNameProblems([region]).some((problem) => problem.includes(fragment))) {
-      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(chromePlaceNameProblems([region]))}`)
+  for (const [seen, fragment, description] of cases) {
+    const judged = chromePlaceNameProblems(seen, { article: true })
+    if (!judged.some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
     }
   }
 }

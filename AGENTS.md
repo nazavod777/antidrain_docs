@@ -150,7 +150,7 @@ the site does (`nav.workspace`, `nav.referral` and `notFound.openWorkspace`):
 | Workspace | Рабочая область |
 | Affiliate Program | Партнёрская программа |
 
-They live once, in `PLACES` in `config.ts`. The docs used to have names of
+They live once, in `PLACES` in `docs/.vitepress/chromeLabels.ts`. The docs used to have names of
 their own — "Open workspace" / «Открыть workspace», "workspace · affiliate" in
 both footers — and `check:layout` fails if either comes back.
 
