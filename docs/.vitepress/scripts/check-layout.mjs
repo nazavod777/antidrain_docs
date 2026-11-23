@@ -203,6 +203,13 @@ const FOCUS_STOP = {
   localMenu: ['sidebar menu button', '.VPLocalNav .menu'],
   outline: ['outline menu button', '.VPLocalNavOutlineDropdown > button'],
 }
+/**
+ * How long a focused control's own transitions may take to finish before its ring is read. Bounded,
+ * so a transition that never ends is a finding rather than a hang; long enough for any transition
+ * this theme declares (250ms at most) many times over.
+ */
+const FOCUS_RING_SETTLE_MS = 5_000
+
 export const FOCUS_RING_STOPS = {
   390: ['skip', 'title', 'search', 'toggle', 'hamburger', 'localMenu', 'outline'].map((key) => FOCUS_STOP[key]),
   1024: ['skip', 'title', 'search', 'cta', 'extra', 'toggle', 'outline'].map((key) => FOCUS_STOP[key]),
@@ -625,6 +632,32 @@ export const collectFocusRingSample = (regionSelector, stops = []) => {
 }
 
 /**
+ * Waits until every animation and transition on the focused element and its ancestors has finished,
+ * or `deadlineMs` passes: `true` when they settled, `false` at the deadline. Read in the page, so
+ * self-contained. The ring used to be read straight after Tab, so a control whose `outline-color`
+ * eased in was measured mid-way — the colour it passes through, not the one it keeps — and a ring
+ * that ends wrong after a delay read as right. `getAnimations()` flushes style first, so a
+ * transition Tab just started is already in the list.
+ */
+export const settleFocusedAnimations = async (deadlineMs) => {
+  const element = document.activeElement
+  if (!element) return true
+  const running = document.getAnimations().filter((animation) => {
+    const target = animation.effect?.target
+    return target && (target === element || target.contains(element))
+  })
+  if (running.length === 0) return true
+  let timer
+  const deadline = new Promise((resolve) => { timer = setTimeout(() => resolve(false), deadlineMs) })
+  const settled = Promise.all(running.map((animation) => animation.finished.catch(() => null))).then(() => true)
+  try {
+    return await Promise.race([settled, deadline])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * The verdict on one walk. `samples` are what `collectFocusRingSample` returned for each control
  * inside the region, in Tab order; `required` is the width's FOCUS_RING_STOPS. A walk that measured
  * nothing, or missed any control the width's header has, fails, because a pass that reached only
@@ -646,6 +679,10 @@ export const judgeFocusRings = (samples, required) => {
   }
   for (const sample of samples) {
     const { expected } = sample
+    if (sample.settled === false) {
+      problems.push(`${sample.what}: its transitions were still running ${FOCUS_RING_SETTLE_MS}ms after Tab, so its ring was NOT read at rest`)
+      continue
+    }
     if (!sample.focusVisible) {
       problems.push(`${sample.what}: took keyboard focus without matching :focus-visible, so no ring rule applies to it`)
       continue
@@ -1743,10 +1780,12 @@ const runFocusRingTask = async (task, { browser, base }) => {
     const samples = []
     for (let press = 0; press < FOCUS_RING_MAX_TABS; press++) {
       await page.keyboard.press('Tab')
+      const settled = await page.evaluate(`(${settleFocusedAnimations})(${FOCUS_RING_SETTLE_MS})`)
       const sample = await page.evaluate(
         `(${collectFocusRingSample})(${JSON.stringify(FOCUS_RING_REGION)}, ${JSON.stringify(FOCUS_RING_STOPS[width])})`,
       )
       if (!sample) continue
+      sample.settled = settled
       if (!sample.inRegion) break
       samples.push(sample)
     }
@@ -2174,6 +2213,43 @@ function selfTestFocusRingVerdict() {
     }
   }
   expectFailure(() => judgeFocusRings([ring()], []), 'needs the controls the walk must reach', 'a walk with nothing required')
+  if (!judge([ring({ settled: false })]).problems.some((problem) => problem.includes('still running'))) {
+    throw new Error('Layout check self-test failed: a ring read before its transition ended was judged clean')
+  }
+}
+
+/**
+ * The settle wait, against a stand-in document: a transition on the focused control is waited for,
+ * one on an unrelated element is not, and one that never ends returns `false` at the deadline
+ * instead of hanging the walk.
+ */
+async function selfTestSettleFocusedAnimations() {
+  const focused = { contains: (node) => node === focused }
+  const unrelated = { contains: () => false }
+  const ends = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const withDocument = async (animations, deadlineMs) => {
+    const saved = globalThis.document
+    globalThis.document = { activeElement: focused, getAnimations: () => animations }
+    try {
+      const started = Date.now()
+      const settled = await settleFocusedAnimations(deadlineMs)
+      return { settled, waited: Date.now() - started }
+    } finally {
+      globalThis.document = saved
+    }
+  }
+  const finishing = await withDocument([{ effect: { target: focused }, finished: ends(60) }], 2_000)
+  if (finishing.settled !== true || finishing.waited < 50) {
+    throw new Error(`Layout check self-test failed: a 60ms transition on the focused control was not waited for — ${JSON.stringify(finishing)}`)
+  }
+  const elsewhere = await withDocument([{ effect: { target: unrelated }, finished: new Promise(() => {}) }], 2_000)
+  if (elsewhere.settled !== true || elsewhere.waited > 500) {
+    throw new Error(`Layout check self-test failed: an animation on an unrelated element held the walk — ${JSON.stringify(elsewhere)}`)
+  }
+  const endless = await withDocument([{ effect: { target: focused }, finished: new Promise(() => {}) }], 80)
+  if (endless.settled !== false) {
+    throw new Error(`Layout check self-test failed: a transition that never ends did not stop at the deadline — ${JSON.stringify(endless)}`)
+  }
 }
 
 function expectFailure(handler, expectedFragment, description) {
@@ -2727,6 +2803,7 @@ async function runSelfTest() {
 
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
+  await selfTestSettleFocusedAnimations()
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
   selfTestChromePlaceNames()
