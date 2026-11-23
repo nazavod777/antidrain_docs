@@ -1,5 +1,16 @@
 import { readFileSync } from 'node:fs'
-import { defineConfig, type MarkdownOptions } from 'vitepress'
+import { defineConfigWithTheme, type DefaultTheme, type MarkdownOptions } from 'vitepress'
+import {
+  CODE_COPY_TITLE,
+  RU_CHROME_LABELS,
+  RU_LANG_MENU_LABEL,
+  RU_SEARCH_KEY_LABELS,
+  RU_SKIP_TO_CONTENT,
+  chromeLabelsPlugin,
+  localeOfSource,
+  permalinkLabel,
+  type ChromeLabels,
+} from './chromeLabels'
 import { slugify } from './slugify'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
 
@@ -62,6 +73,9 @@ const PAGE_COLOUR = (() => {
 
 type MarkdownIt = Parameters<NonNullable<MarkdownOptions['config']>>[0]
 
+/** The default theme's config plus the labels chromeLabels.ts wires into its components. */
+type DocsThemeConfig = DefaultTheme.Config & { chromeLabels?: ChromeLabels }
+
 /**
  * A heading's permalink is named after the heading's RENDERED text.
  *
@@ -71,17 +85,17 @@ type MarkdownIt = Parameters<NonNullable<MarkdownOptions['config']>>[0]
  * "1. Откройте рабочую область {#1-otkroyte-workspace}"". The attrs plugin has already moved the
  * pin into the heading's `id` and out of the inline children by the time this runs, so the
  * children are exactly what the reader sees. The pin itself, and with it every anchor
- * `check:slugs` holds, is untouched: only the link's name changes.
+ * `check:slugs` holds, is untouched: only the link's name changes — and on a Russian page it is
+ * Russian (chromeLabels.ts), where VitePress says "Permalink to" in every locale.
  *
  * Registered last, so it runs after both the attrs plugin and markdown-it-anchor have run.
  */
 const PERMALINK_CLASS = 'header-anchor'
 const TEXT_TOKEN_TYPES = new Set(['text', 'code_inline', 'emoji'])
 
-const permalinkLabel = (headingText: string) => `Permalink to "${headingText}"`
-
 function nameHeadingPermalinks(md: MarkdownIt) {
   md.core.ruler.push('docs_permalink_names', (state) => {
+    const locale = localeOfSource(state.env?.relativePath)
     for (let index = 0; index < state.tokens.length; index++) {
       if (state.tokens[index].type !== 'heading_open') continue
       const children = state.tokens[index + 1]?.children ?? []
@@ -99,9 +113,31 @@ function nameHeadingPermalinks(md: MarkdownIt) {
         }
       }
       if (!permalink) continue
-      permalink.attrSet('aria-label', permalinkLabel(shown.join('').replace(/\s+/g, ' ').trim()))
+      permalink.attrSet('aria-label', permalinkLabel(locale, shown.join('').replace(/\s+/g, ' ').trim()))
     }
   })
+}
+
+/**
+ * The copy button's title in the page's locale. VitePress takes one `codeCopyButtonTitle` for the
+ * whole site and bakes it into every code block, so it is rewritten here, per page, around the
+ * fence renderer VitePress wrapped — which `config(md)` runs after.
+ */
+const COPY_TITLE_ATTRIBUTE = (title: string) => `<button title="${title}" class="copy">`
+
+function localiseCodeCopyTitle(md: MarkdownIt) {
+  const renderFence = md.renderer.rules.fence
+  if (!renderFence) throw new Error('config.ts: VitePress no longer renders fences, so nothing carries the copy title')
+  md.renderer.rules.fence = (tokens, index, options, env, self) => {
+    const html = renderFence(tokens, index, options, env, self)
+    const locale = localeOfSource(env?.relativePath)
+    if (locale === 'en') return html
+    const english = COPY_TITLE_ATTRIBUTE(CODE_COPY_TITLE.en)
+    if (!html.includes(english)) {
+      throw new Error(`config.ts: a code block no longer carries ${english}, so its title stays English on ${env?.relativePath}`)
+    }
+    return html.replace(english, COPY_TITLE_ATTRIBUTE(CODE_COPY_TITLE[locale]))
+  }
 }
 
 /** Describes the social card, not the page — see the head block below. */
@@ -144,7 +180,13 @@ const search = {
             resetButtonTitle: 'Очистить',
             backButtonTitle: 'Закрыть',
             noResultsText: 'Ничего не найдено',
-            footer: { selectText: 'выбрать', navigateText: 'навигация', closeText: 'закрыть' },
+            footer: {
+              selectText: 'выбрать',
+              navigateText: 'навигация',
+              closeText: 'закрыть',
+              // Without these the key hints were announced as "enter", "up arrow", "escape".
+              ...RU_SEARCH_KEY_LABELS,
+            },
           },
         },
       },
@@ -152,7 +194,7 @@ const search = {
   },
 } as const
 
-export default defineConfig({
+export default defineConfigWithTheme<DocsThemeConfig>({
   title: 'AntiDrain Docs',
   description: 'Documentation for AntiDrain EVM wallet rescue workflows.',
   lang: 'en',
@@ -243,8 +285,12 @@ export default defineConfig({
       md.renderer.rules.table_close = () => '</table>\n</div>\n</div>\n'
 
       nameHeadingPermalinks(md)
+      localiseCodeCopyTitle(md)
     },
   },
+
+  // VitePress hardcodes five of its screen-reader labels in English; see chromeLabels.ts.
+  vite: { plugins: [chromeLabelsPlugin()] },
 
   locales: {
     root: {
@@ -268,6 +314,10 @@ export default defineConfig({
         lightModeSwitchTitle: 'Светлая тема',
         darkModeSwitchTitle: 'Тёмная тема',
         lastUpdatedText: 'Обновлено',
+        // What only a screen reader hears — chromeLabels.ts, and "Theme chrome labels" in AGENTS.md.
+        skipToContentLabel: RU_SKIP_TO_CONTENT,
+        langMenuLabel: RU_LANG_MENU_LABEL,
+        chromeLabels: RU_CHROME_LABELS,
         // Copied from the site's `src/constants/translations/notFound.ts`, not written here.
         notFound: {
           title: 'Страница не найдена',

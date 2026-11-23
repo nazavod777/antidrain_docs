@@ -162,7 +162,7 @@ export const SCRIPTS = [
     selfTests: true,
     inBuild: true,
     implements: "docs/.vitepress/scripts/check-layout.mjs",
-    covers: "a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, and a probe proving a mid-run failure still exits",
+    covers: "a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears on a Russian page (and in the open search dialog) read for English left in it, and a probe proving a mid-run failure still exits",
     cost: "~39 s, once dist exists — most of the build",
   },
   {
@@ -291,6 +291,11 @@ export const RULES = [
     prefix: "docs/.vitepress/slugify.ts",
     scripts: ["check:slugs", "check:anchors", "build"],
     why: "The one transliteration. It decides what every Cyrillic heading's URL is, so changing it silently rewrites anchors people have already bookmarked; the two checks that import it are what catch that.",
+  },
+  {
+    prefix: "docs/.vitepress/chromeLabels.ts",
+    scripts: ["check:layout", "build"],
+    why: "What a screen reader hears from VitePress's own chrome in each locale, and the transform that wires five hardcoded English labels to it. Only a rendered page shows the result: check:layout reads every spoken label on every Russian page and every heading permalink's name, and the build itself fails when VitePress moved a label this file rewrites.",
   },
   {
     prefix: "docs/.vitepress/config.ts",

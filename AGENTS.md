@@ -141,6 +141,41 @@ belong to the product: `../antidrain_site/AGENTS.md` §4.
 - Keep a term in English only when it is literally an on-screen label. A term
   that has a Russian equivalent the product itself uses gets the Russian one.
 
+### Theme chrome labels — what only a screen reader hears
+
+VitePress names its own chrome in English, and a Russian page used to announce
+those names to a Russian voice. These are the Russian ones. They name no product
+concept, so most have no site string to copy; where the site does name the same
+thing, its string is used verbatim and the key is given. They live in
+`docs/.vitepress/chromeLabels.ts` (wired from `config.ts`), not on the glossary
+page, which explains words a reader meets in the product. The English column is
+VitePress's own wording, left as it is.
+
+| Where | EN | RU | Source |
+| --- | --- | --- | --- |
+| Skip link | Skip to content | Перейти к основному контенту | site `app.skipToMain` |
+| Header link list | Main Navigation | Основная навигация | docs |
+| Hamburger, below 768px | mobile navigation | Меню | docs |
+| The "…" flyout | extra navigation | Дополнительное меню | docs |
+| Language flyout | Change language | Выбрать язык | docs |
+| Sidebar | Sidebar Navigation | Навигация по разделам | docs |
+| Previous / next pair | Pager | Соседние страницы | docs |
+| Heading permalink | Permalink to "…" | Ссылка на раздел «…» | docs |
+| Code block copy button | Copy Code | Скопировать код | docs, in the site's «Скопировать …» form |
+| Code block, once copied | Copied | Скопировано | VitePress itself; the same as site `common.copied` |
+| Search key hints | enter, up arrow, down arrow, escape | клавиша Enter, стрелка вверх, стрелка вниз, клавиша Esc | docs |
+| EN/RU toggle | Переключить на русский | EN/RU: Переключить язык на английский | site `lang.switchToEnglish`, behind the site toggle's `EN/RU: ` |
+
+The toggle's EN cell is what an English page says, in Russian, because it names
+the language it switches to; the site's toggle speaks the page's language
+instead. The heading permalink names the heading's rendered text, never its
+markdown source, so a pinned `{#old-anchor}` is not read aloud.
+
+`check:layout` reads every one of these on every Russian page and in the open
+search dialog, and fails on a label that is English with no Cyrillic in it —
+so a VitePress upgrade that adds a new English label is caught, and one that
+moves a label `chromeLabels.ts` rewrites fails the build outright.
+
 ## Repo invariants
 
 These break silently — nothing tells you until a shared link 404s or the two

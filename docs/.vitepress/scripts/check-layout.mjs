@@ -291,6 +291,9 @@ export const collectHeadingAnchors = () =>
 
 /** Characters a heading's markdown source carries and its rendered text never does. */
 const MARKDOWN_SOURCE_SYNTAX = /[{}`*]/
+/** Quote marks, dropped before comparing: a Russian name nests a heading's own «…» as „…“. */
+const QUOTE_MARKS = /[«»„“"]/g
+const withoutQuotes = (text) => text.replace(QUOTE_MARKS, '')
 
 /**
  * A permalink names its heading, and only its heading. VitePress builds the name from the heading's
@@ -306,16 +309,89 @@ export const headingAnchorProblems = (anchors) => {
       problems.push(`#${id}: its permalink has no accessible name`)
       continue
     }
-    if (!label.includes(shown)) {
+    if (!withoutQuotes(label).includes(withoutQuotes(shown))) {
       problems.push(`#${id}: its permalink is announced as "${label}", which does not contain the heading's text "${shown}"`)
       continue
     }
-    const around = label.replace(shown, '')
+    const around = withoutQuotes(label).replace(withoutQuotes(shown), '')
     if (MARKDOWN_SOURCE_SYNTAX.test(around)) {
       problems.push(`#${id}: its permalink is announced as "${label}" — markdown source the heading does not show`)
     }
   }
   return problems
+}
+
+/**
+ * Everything a screen reader announces that a sighted reader is not shown as page text, read in the
+ * page under `rootSelector`, each with the language it will be spoken in — the nearest `lang`. Self-
+ * contained, because it is handed to the page by source.
+ *
+ * That is the naming attributes, the text VitePress hides with `.visually-hidden`, and the one label
+ * painted by CSS: the code-copy button's "Copied", which is a custom property's value.
+ */
+export const collectSpokenLabels = (rootSelector) => {
+  const root = document.querySelector(rootSelector)
+  if (!root) return []
+  const NAMING_ATTRIBUTES = ['aria-label', 'aria-description', 'aria-roledescription', 'title', 'alt', 'placeholder']
+  const langOf = (element) => element.closest('[lang]')?.getAttribute('lang') ?? ''
+  const where = (element) => {
+    const component = element.closest('[class*="VP"]')?.className.split(/\s+/).find((name) => name.startsWith('VP'))
+    const own = `${element.tagName.toLowerCase()}${element.classList[0] ? `.${element.classList[0]}` : ''}`
+    return component && component !== element.classList[0] ? `${component} ${own}` : own
+  }
+  const labels = []
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    for (const source of NAMING_ATTRIBUTES) {
+      const text = element.getAttribute(source)?.replace(/\s+/g, ' ').trim()
+      if (!text) continue
+      const shown = element.textContent.replace(/\s+/g, ' ').trim()
+      labels.push({ where: where(element), source, text, lang: langOf(element), repeatsShownText: text === shown })
+    }
+    if (element.matches('.visually-hidden, .sr-only')) {
+      const text = element.textContent.replace(/\s+/g, ' ').trim()
+      if (text) labels.push({ where: where(element), source: 'visually hidden text', text, lang: langOf(element) })
+    }
+  }
+  const copyButton = root.querySelector('button.copy')
+  if (copyButton) {
+    const painted = getComputedStyle(copyButton).getPropertyValue('--vp-code-copy-copied-text-content').trim()
+    const text = painted.replace(/^(['"])(.*)\1$/, '$2')
+    if (text) labels.push({ where: where(copyButton), source: 'CSS content once copied', text, lang: langOf(copyButton) })
+  }
+  return labels
+}
+
+/** Names that are Latin in the Russian product too, so a Latin label made only of one is no defect. */
+const NAMES_KEPT_IN_LATIN = new Set(['AntiDrain', 'AntiDrain Docs', 'Telegram', 'X', 'EN', 'RU', 'FAQ'])
+/** Quoted text inside a label is the page's own words — a heading, a query — not the label's. */
+const QUOTED_TEXT = /"[^"]*"|«[^»]*»/g
+const LATIN_WORD = /[A-Za-z]{2,}/
+const CYRILLIC = /[А-Яа-яЁё]/
+
+/**
+ * A label spoken in Russian must be Russian. VitePress ships its chrome labels in English, and the
+ * ones the theme config cannot reach stayed English on every Russian page: "Skip to content",
+ * "mobile navigation", "Permalink to "…"", "Copy Code" and more, read by a Russian voice. A label
+ * fails when, quotes aside, it has Latin words and no Cyrillic — so a Russian label carrying a
+ * product term that stays Latin (`Перевод по подписи (Permit)`) passes, and so does an English
+ * label inside an element that declares itself English, and a label that only repeats the text its
+ * element already shows — the outline's `title` on a glossary heading such as "nonce" says nothing
+ * the page does not. One finding per label pattern, counted,
+ * so a page with forty headings reports its permalinks once.
+ */
+export const untranslatedLabelProblems = (labels) => {
+  const patterns = new Map()
+  for (const { where, source, text, lang, repeatsShownText } of labels) {
+    if (!/^ru\b/i.test(lang) || repeatsShownText || NAMES_KEPT_IN_LATIN.has(text)) continue
+    const own = text.replace(QUOTED_TEXT, '"…"')
+    if (!LATIN_WORD.test(own) || CYRILLIC.test(own)) continue
+    const key = `${where}\u0000${source}\u0000${own}`
+    const seen = patterns.get(key) ?? { where, source, own, count: 0 }
+    seen.count += 1
+    patterns.set(key, seen)
+  }
+  return [...patterns.values()].map(({ where, source, own, count }) =>
+    `${where}: its ${source} "${own}" is English on a Russian page${count > 1 ? ` (${count} times)` : ''}`)
 }
 
 /**
@@ -1252,11 +1328,14 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
       }
     }
 
-    // What the page's headings announce does not depend on the palette or, past the drawer, on the
-    // width, so one theme at the two axe widths is enough to see every heading on every page.
+    // What the page announces does not depend on the palette, and the two axe widths render both the
+    // narrow header (hamburger) and the wide one (menu, flyout), so one theme at those two widths sees
+    // every heading and every chrome label on every page.
     if (task.axe && theme === 'dark') {
       const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
       for (const problem of headingAnchorProblems(anchors)) fail(problem)
+      const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
+      for (const problem of untranslatedLabelProblems(labels)) fail(problem)
     }
 
     for (const problem of consoleProblems) fail(problem)
@@ -1431,6 +1510,11 @@ const runSearchDialogTask = async (task, { browser, base }) => {
     const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
     if (dark !== (theme === 'dark')) fail(`theme not applied before measuring (html.dark=${dark})`)
     for (const problem of searchDialogCoverageProblems(seen)) fail(problem)
+    // Open, the dialog is the only place its key hints and button titles exist; SEARCH_DIALOG_URL
+    // is a Russian page, so this is where its Russian labels are read.
+    const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('.VPLocalSearchBox')})`)
+    if (labels.length === 0) fail('the open search dialog announced no labels at all, so its language was NOT read')
+    for (const problem of untranslatedLabelProblems(labels)) fail(problem)
 
     const verdict = judgeSearchDialog(seen.samples)
     for (const problem of verdict.problems) fail(problem)
@@ -1683,6 +1767,7 @@ function selfTestHeadingAnchors() {
     { ...pinned, label: 'Permalink to "1. Откройте рабочую область"' },
     { ...pinned, label: 'Ссылка на раздел «1. Откройте рабочую область»' },
     { id: 'faq', shown: 'FAQ', label: 'Permalink to "FAQ"' },
+    { id: 'permit', shown: 'Что такое «Перевод по подписи (Permit)»?', label: 'Ссылка на раздел «Что такое „Перевод по подписи (Permit)“?»' },
   ]
   if (headingAnchorProblems(clean).length !== 0) {
     throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(clean))}`)
@@ -1697,6 +1782,49 @@ function selfTestHeadingAnchors() {
     if (!headingAnchorProblems([anchor]).some((problem) => problem.includes(fragment))) {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(headingAnchorProblems([anchor]))}`)
     }
+  }
+}
+
+/**
+ * The label-language verdict, on labels this repository rendered: the failing ones are what its
+ * Russian pages announced before the theme config and the label transform reached them.
+ */
+function selfTestSpokenLabels() {
+  const ru = (where, source, text) => ({ where, source, text, lang: 'ru' })
+  const clean = [
+    ru('a.VPSkipLink', 'visually hidden text', 'Перейти к основному контенту'),
+    ru('a.header-anchor', 'aria-label', 'Ссылка на раздел «Use approve»'),
+    ru('VPLocalSearchBox kbd', 'aria-label', 'клавиша Enter'),
+    ru('VPDoc li', 'title', 'Перевод по подписи (Permit)'),
+    ru('VPSocialLink a', 'aria-label', 'Telegram'),
+    ru('VPNavBarTitle span', 'visually hidden text', 'AntiDrain Docs'),
+    { where: 'a.header-anchor', source: 'aria-label', text: 'Permalink to "Quick Start"', lang: 'en' },
+    { where: 'VPLocalSearchBox kbd', source: 'aria-label', text: 'enter', lang: 'en-US' },
+    { ...ru('VPDocOutlineItem a.outline-link', 'title', 'nonce'), repeatsShownText: true },
+  ]
+  if (untranslatedLabelProblems(clean).length !== 0) {
+    throw new Error(`Layout check self-test failed: clean labels were judged ${JSON.stringify(untranslatedLabelProblems(clean))}`)
+  }
+  const cases = [
+    [ru('a.VPSkipLink', 'visually hidden text', 'Skip to content'), '"Skip to content" is English', 'the skip link'],
+    [ru('VPNavBarHamburger button', 'aria-label', 'mobile navigation'), '"mobile navigation" is English', 'the hamburger'],
+    [ru('a.header-anchor', 'aria-label', 'Permalink to "Быстрый старт"'), '"Permalink to "…"" is English', 'a permalink around Russian heading text'],
+    [ru('VPLocalSearchBox kbd', 'aria-label', 'up arrow'), '"up arrow" is English', 'a search key hint'],
+    [ru('VPDoc button.copy', 'CSS content once copied', 'Copied'), '"Copied" is English', 'the copied flash'],
+    [{ ...ru('VPDoc button.copy', 'title', 'Copy Code'), repeatsShownText: false }, '"Copy Code" is English', 'the copy button'],
+    [{ where: 'a.lang-toggle', source: 'title', text: 'Switch to English', lang: 'ru-RU' }, 'is English on a Russian page', 'a region-tagged Russian page'],
+  ]
+  for (const [label, fragment, description] of cases) {
+    if (!untranslatedLabelProblems([label]).some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(untranslatedLabelProblems([label]))}`)
+    }
+  }
+  const twice = untranslatedLabelProblems([
+    ru('a.header-anchor', 'aria-label', 'Permalink to "Один"'),
+    ru('a.header-anchor', 'aria-label', 'Permalink to "Два"'),
+  ])
+  if (twice.length !== 1 || !twice[0].includes('(2 times)')) {
+    throw new Error(`Layout check self-test failed: two permalinks of one pattern were judged ${JSON.stringify(twice)}`)
   }
 }
 
@@ -2302,6 +2430,7 @@ async function runSelfTest() {
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
   selfTestHeadingAnchors()
+  selfTestSpokenLabels()
 
   // The forced-colours verdict. The numbers are the ones measured on this repository's own header
   // CTA before and after the tokens.css fix — 3 while the label was lost, 241 once repaired — plus
@@ -2460,7 +2589,7 @@ async function main() {
   }
 
   console.log(summaryLine(selection, completed, concurrency))
-  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text.')
+  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, no English label spoken on a Russian page.')
   if (selection.withForcedColors) {
     const measured = tasks
       .map((task, index) => ({ task, samples: results[index]?.samples }))
