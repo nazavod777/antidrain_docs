@@ -11,6 +11,15 @@
  * product cannot be in, is worse than plain type. Hence: three text sizes, all
  * of them legible at a third of full size, and nothing depicting UI.
  *
+ * WHY IT LOOKS THE WAY IT DOES. It follows the site's V1 language («Refined
+ * dark», antidrain_site/docs/DESIGN_SYSTEM.md), which the first version of this
+ * card predates: the graphite page rather than a blue-black one, one restrained
+ * teal spent on the mark and the address, sentence case with no letter-spaced
+ * uppercase label (the old card had a "DOCS" badge and a tracked "RU · EN"), and
+ * flat surfaces — the gradient strip along the bottom edge is gone. The mark is
+ * tinted in the accent the way the site's own share card tints it, and repeated
+ * large and faint inside the one ambient light, as texture.
+ *
  * The palette is READ FROM tokens.css rather than repeated here, because
  * check:tokens keeps that file byte-identical to the site and a hardcoded hex
  * would drift away from the brand the moment the site moves.
@@ -54,12 +63,12 @@ const MAX_KB = 260
 /** Pulled out of tokens.css by name; a missing one is a hard error. */
 const NEEDED = [
   'color-bg-primary',
-  'color-bg-card',
   'color-accent',
+  'color-accent-text',
   'color-text-primary',
   'color-text-secondary',
   'color-text-muted',
-  'color-border',
+  'color-border-control',
 ]
 
 export function readTokens(css) {
@@ -180,61 +189,70 @@ export function html(copy, tokens, assets) {
     -webkit-font-smoothing: antialiased;
   }
 
-  /* One light source, top right. Its centre sits well outside the canvas so
-     only the falloff is visible — a defined circle inside the frame reads as a
-     pasted-on blob. No decorative line-art either: the old image had chevrons
-     bleeding out of the corner, attached to nothing. */
+  /* The mark is a white alpha silhouette; as a mask it takes whatever colour
+     fills the element, which is how the site's share card tints it teal. */
+  .mark {
+    display: block;
+    aspect-ratio: 440 / 488;
+    background: ${t('color-accent')};
+    -webkit-mask: url(${assets.mark}) center / contain no-repeat;
+            mask: url(${assets.mark}) center / contain no-repeat;
+  }
+
+  /* One light source, behind the emblem, centred outside the frame's right
+     edge so only its falloff shows. The same single ambient the site's share
+     card uses; nothing else on the card is a gradient. */
   .glow {
     position: absolute;
-    top: -520px; right: -440px;
-    width: 1180px; height: 1180px;
-    background: radial-gradient(circle,
-      color-mix(in srgb, ${t('color-accent')} 13%, transparent) 0%,
-      color-mix(in srgb, ${t('color-accent')} 4%, transparent) 44%,
-      transparent 68%);
+    top: -200px; right: -360px;
+    width: 1100px; height: 1030px;
+    background: radial-gradient(closest-side,
+      color-mix(in srgb, ${t('color-accent')} 14%, transparent) 0%,
+      color-mix(in srgb, ${t('color-accent')} 5%, transparent) 55%,
+      transparent 100%);
   }
 
   /* The brand mark as texture, not as an element: fully inside the frame so
      nothing looks accidentally cropped, and faint enough that it never competes
      with the headline. */
-  .watermark {
+  .emblem {
     position: absolute;
-    right: 104px; bottom: 96px;
-    height: 272px;
-    opacity: 0.04;
+    right: 72px; top: 160px;
+    height: 290px;
+    opacity: 0.12;
   }
 
   .frame {
     position: relative;
     height: 100%;
-    padding: 68px 80px 76px;
+    padding: 72px 80px 72px;
     display: flex;
     flex-direction: column;
   }
 
   .lockup { display: flex; align-items: center; gap: 20px; }
-  .lockup img { height: 60px; display: block; }
+  .lockup .mark { height: 56px; }
   .wordmark {
     font-size: 44px;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: ${t('color-text-primary')};
   }
-  .badge {
-    padding: 8px 16px 9px;
-    border: 1px solid color-mix(in srgb, ${t('color-accent')} 40%, transparent);
-    border-radius: 8px;
-    background: color-mix(in srgb, ${t('color-accent')} 10%, transparent);
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    color: ${t('color-accent')};
+  .divider {
+    width: 2px; height: 40px;
+    background: ${t('color-border-control')};
+  }
+  .section {
+    font-size: 44px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: ${t('color-text-secondary')};
   }
 
   h1 {
     margin-top: auto;
-    max-width: 800px;
-    font-size: 62px;
+    max-width: 760px;
+    font-size: 64px;
     font-weight: 700;
     line-height: 1.12;
     letter-spacing: -0.025em;
@@ -242,16 +260,10 @@ export function html(copy, tokens, assets) {
     text-wrap: balance;
   }
 
-  .rule {
-    margin: 30px 0 26px;
-    width: 96px; height: 5px;
-    border-radius: 3px;
-    background: ${t('color-accent')};
-  }
-
   .sub {
+    margin-top: 28px;
     max-width: 760px;
-    font-size: 29px;
+    font-size: 30px;
     font-weight: 400;
     line-height: 1.35;
     color: ${t('color-text-secondary')};
@@ -262,44 +274,30 @@ export function html(copy, tokens, assets) {
     padding-top: 40px;
     display: flex;
     align-items: baseline;
-    gap: 22px;
-    font-size: 24px;
-    font-weight: 500;
+    gap: 24px;
+    font-size: 26px;
+    font-weight: 400;
   }
-  .host { color: ${t('color-accent')}; letter-spacing: -0.01em; }
-  .langs { color: ${t('color-text-muted')}; letter-spacing: 0.08em; }
-
-  /* Bottom hairline: in a feed the card has no border of its own, and this
-     stops the near-black canvas from dissolving into the surrounding chrome. */
-  .edge {
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 6px;
-    background: linear-gradient(90deg,
-      ${t('color-accent')} 0%,
-      color-mix(in srgb, ${t('color-accent')} 72%, ${t('color-bg-primary')}) 42%,
-      color-mix(in srgb, ${t('color-accent')} 28%, ${t('color-bg-primary')}) 74%,
-      ${t('color-border')} 100%);
-  }
+  .host { color: ${t('color-accent-text')}; letter-spacing: -0.01em; }
+  .langs { color: ${t('color-text-muted')}; }
 </style></head>
 <body>
   <div class="glow"></div>
-  <img class="watermark" src="${assets.mark}" alt="">
+  <div class="mark emblem"></div>
   <div class="frame">
     <div class="lockup">
-      <img src="${assets.mark}" alt="">
+      <div class="mark"></div>
       <span class="wordmark">AntiDrain</span>
-      <span class="badge">DOCS</span>
+      <span class="divider"></span>
+      <span class="section">Docs</span>
     </div>
     <h1>${copy.headline}</h1>
-    <div class="rule"></div>
     <p class="sub">${copy.sub}</p>
     <div class="foot">
       <span class="host">docs.antidrain.me</span>
       <span class="langs">RU &middot; EN</span>
     </div>
   </div>
-  <div class="edge"></div>
 </body></html>`
 }
 
