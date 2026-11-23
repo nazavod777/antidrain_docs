@@ -2221,34 +2221,38 @@ function selfTestFocusRingVerdict() {
 /**
  * The settle wait, against a stand-in document: a transition on the focused control is waited for,
  * one on an unrelated element is not, and one that never ends returns `false` at the deadline
- * instead of hanging the walk.
+ * instead of hanging the walk. Judged by what the wait did, never by how long it took: a test that
+ * timed it failed whenever the machine paused the process, which says nothing about the wait.
  */
 async function selfTestSettleFocusedAnimations() {
   const focused = { contains: (node) => node === focused }
   const unrelated = { contains: () => false }
-  const ends = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const withDocument = async (animations, deadlineMs) => {
     const saved = globalThis.document
     globalThis.document = { activeElement: focused, getAnimations: () => animations }
     try {
-      const started = Date.now()
-      const settled = await settleFocusedAnimations(deadlineMs)
-      return { settled, waited: Date.now() - started }
+      return await settleFocusedAnimations(deadlineMs)
     } finally {
       globalThis.document = saved
     }
   }
-  const finishing = await withDocument([{ effect: { target: focused }, finished: ends(60) }], 2_000)
-  if (finishing.settled !== true || finishing.waited < 50) {
-    throw new Error(`Layout check self-test failed: a 60ms transition on the focused control was not waited for — ${JSON.stringify(finishing)}`)
+  // Ends on the next turn of the event loop — a signal, not a duration.
+  let ended = false
+  const finishing = new Promise((resolve) => setImmediate(() => { ended = true; resolve() }))
+  const settledAfterIt = await withDocument([{ effect: { target: focused }, finished: finishing }], 2_000)
+  if (settledAfterIt !== true || !ended) {
+    throw new Error(`Layout check self-test failed: a transition on the focused control was not waited for — settled ${settledAfterIt}, ended ${ended}`)
   }
-  const elsewhere = await withDocument([{ effect: { target: unrelated }, finished: new Promise(() => {}) }], 2_000)
-  if (elsewhere.settled !== true || elsewhere.waited > 500) {
-    throw new Error(`Layout check self-test failed: an animation on an unrelated element held the walk — ${JSON.stringify(elsewhere)}`)
+  // Never ends, and records whether the wait so much as looked at it.
+  let awaited = false
+  const elsewhere = { effect: { target: unrelated }, get finished() { awaited = true; return new Promise(() => {}) } }
+  const settledBesideIt = await withDocument([elsewhere], 2_000)
+  if (settledBesideIt !== true || awaited) {
+    throw new Error(`Layout check self-test failed: an animation on an unrelated element held the walk — settled ${settledBesideIt}, awaited ${awaited}`)
   }
   const endless = await withDocument([{ effect: { target: focused }, finished: new Promise(() => {}) }], 80)
-  if (endless.settled !== false) {
-    throw new Error(`Layout check self-test failed: a transition that never ends did not stop at the deadline — ${JSON.stringify(endless)}`)
+  if (endless !== false) {
+    throw new Error(`Layout check self-test failed: a transition that never ends did not stop at the deadline — settled ${endless}`)
   }
 }
 
