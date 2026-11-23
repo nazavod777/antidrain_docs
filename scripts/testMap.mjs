@@ -265,7 +265,7 @@ export const RULES = [
   {
     prefix: "docs/.vitepress/theme/tokens.css",
     scripts: ["check:contrast", "tokens:check", "og-image", "check:layout", "build"],
-    why: "Vendored byte-identically from the site (INV-7), so tokens:check is what proves it still is. The contrast check reads the values, the social card is drawn from them, and only a real engine shows what the token draws.",
+    why: "Vendored byte-identically from the site (INV-7), so tokens:check is what proves it still is. The contrast check reads the values, the social card is drawn from them, config.ts reads the page colour for theme-color at build time, and only a real engine shows what the token draws.",
   },
   {
     prefix: "docs/.vitepress/theme/light.css",

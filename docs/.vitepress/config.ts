@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { slugify } from './slugify'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
@@ -44,6 +45,20 @@ const rewrites = Object.fromEntries(
     ),
   ),
 )
+
+/**
+ * The browser's own chrome — the mobile address bar — painted in the page colour. Read from the
+ * vendored tokens rather than written here: this used to be a literal of the pre-V1 page colour,
+ * `#0a0a0f`, and it stayed that while tokens.css moved to V1 underneath it. The first match is the
+ * dark `:root` value, which is the default theme; the forced-colours remap later in the file says
+ * `Canvas`, which is no hex and is not what a browser chrome can take.
+ */
+const PAGE_COLOUR = (() => {
+  const tokens = readFileSync(new URL('./theme/tokens.css', import.meta.url), 'utf8')
+  const match = /--color-bg-primary:\s*(#[0-9a-f]{6});/i.exec(tokens)
+  if (!match) throw new Error('theme/tokens.css no longer defines --color-bg-primary as a hex colour')
+  return match[1]
+})()
 
 /** Describes the social card, not the page — see the head block below. */
 const OG_IMAGE_ALT = 'AntiDrain Docs — how to rescue assets from a compromised wallet.'
@@ -109,7 +124,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: '64x64' }],
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
-    ['meta', { name: 'theme-color', content: '#0a0a0f' }],
+    ['meta', { name: 'theme-color', content: PAGE_COLOUR }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'AntiDrain Docs' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
