@@ -453,10 +453,12 @@ export const collectSpokenLabels = (rootSelector) => {
  * that is found must carry its label whatever `min` says. `article` entries are owed only by a page
  * in a locale tree — the root picker has no sidebar and no previous / next pair.
  *
- * A `source` is where the label is read from: `text`, an attribute, or `aria-labelledby` — the text
- * of the elements its ids name. The three landmarks are read that way, from the `<nav>`: read as the
- * hidden span's own text, a nav whose `aria-labelledby` was removed lost its name for a screen reader
- * and passed, because the span and its text were still there. A source starting `--` is a custom
+ * A `source` is where the label is read from: `text`, an attribute, or `name` — the accessible name
+ * as a browser computes it from the two attributes that give a landmark one: the text of the
+ * elements `aria-labelledby` names, or, when that is empty, `aria-label`. The three landmarks are
+ * read that way, from the `<nav>`: read as the hidden span's own text, a nav whose `aria-labelledby`
+ * was removed lost its name for a screen reader and passed, because the span and its text were still
+ * there; read as `aria-labelledby` alone, a nav named directly by `aria-label` failed. A source starting `--` is a custom
  * property's computed value, quotes dropped: the "Copied" the copy button paints once clicked.
  *
  * `per` makes the count owed the number of elements that selector finds — those with `perHas`
@@ -473,15 +475,15 @@ const CODE_BLOCK = { per: '.vp-doc div[class*="language-"]', perHas: ':scope > p
 
 export const PAGE_LABEL_CONTRACT = [
   { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
-  { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 },
+  { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'name', min: 1 },
   { name: 'hamburger', selector: '.VPNavBarHamburger', source: 'aria-label', min: 1 },
   { name: '"…" flyout', selector: '.VPNavBarExtra > .button', source: 'aria-label', min: 1 },
   { name: 'language flyout', selector: '.VPNavBarTranslations > .button', source: 'aria-label', min: 1 },
   { name: 'EN/RU toggle', selector: 'a.lang-toggle', source: 'aria-label', min: 1 },
   { name: 'theme switch', selector: '.VPSwitchAppearance', source: 'title', min: 1 },
   { name: 'social link', selector: '.VPSocialLink', source: 'aria-label', min: 1 },
-  { name: 'sidebar', selector: 'nav#VPSidebarNav', source: 'aria-labelledby', min: 1, article: true },
-  { name: 'previous / next pair', selector: 'nav.prev-next', source: 'aria-labelledby', min: 1, article: true },
+  { name: 'sidebar', selector: 'nav#VPSidebarNav', source: 'name', min: 1, article: true },
+  { name: 'previous / next pair', selector: 'nav.prev-next', source: 'name', min: 1, article: true },
   { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0, ...CODE_BLOCK },
   { name: 'code copy confirmation', selector: '.vp-doc button.copy', source: '--vp-code-copy-copied-text-content', min: 0, ...CODE_BLOCK },
 ]
@@ -511,8 +513,8 @@ export const collectLabelContract = (contract) =>
     const labelOf = (element) =>
       (source === 'text'
         ? element.textContent
-        : source === 'aria-labelledby'
-          ? named(element)
+        : source === 'name'
+          ? named(element).trim() || element.getAttribute('aria-label') || ''
           : source.startsWith('--')
             ? painted(element)
             : element.getAttribute(source) ?? ''
@@ -529,7 +531,7 @@ export const collectLabelContract = (contract) =>
 
 const LABEL_SOURCE_NAMES = {
   text: 'text',
-  'aria-labelledby': 'aria-labelledby that names any text',
+  name: 'accessible name (aria-labelledby that names any text, or aria-label)',
   '--vp-code-copy-copied-text-content': 'text to show once copied',
 }
 
@@ -2215,7 +2217,7 @@ function selfTestSpokenLabels() {
     [PAGE_LABEL_CONTRACT, { hamburger: { unlabelled: 1 } }, true, 'hamburger (.VPNavBarHamburger): 1 of 1 carry no aria-label', 'a hamburger that lost its aria-label'],
     [PAGE_LABEL_CONTRACT, { 'skip link': { found: 0 } }, false, 'skip link (.VPSkipLink) was found 0 time(s)', 'a page with no skip link'],
     [PAGE_LABEL_CONTRACT, { sidebar: { found: 0 } }, true, 'sidebar (nav#VPSidebarNav) was found 0 time(s)', 'an article with no sidebar'],
-    [PAGE_LABEL_CONTRACT, { 'header link list': { unlabelled: 1 } }, false, 'header link list (nav.VPNavBarMenu): 1 of 1 carry no aria-labelledby that names any text', 'a header nav detached from its label'],
+    [PAGE_LABEL_CONTRACT, { 'header link list': { unlabelled: 1 } }, false, 'header link list (nav.VPNavBarMenu): 1 of 1 carry no accessible name', 'a header nav detached from its label'],
     [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 2, unlabelled: 2, owed: 2 } }, true, '2 of 2 carry no title', 'copy buttons with no title'],
     [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 0, owed: 1 } }, true, 'code copy button (.vp-doc button.copy) was found 0 time(s), not at least 1, one per', 'a code block whose copy button vanished'],
     [PAGE_LABEL_CONTRACT, { 'code copy confirmation': { found: 1, unlabelled: 1, owed: 1 } }, true, '1 of 1 carry no text to show once copied', 'a copy button that shows nothing once copied'],
@@ -2263,12 +2265,16 @@ function selfTestCollectLabelContract() {
       Object.assign(globalThis, saved)
     }
   }
-  const nav = { name: 'header link list', selector: 'nav.VPNavBarMenu', source: 'aria-labelledby', min: 1 }
+  const nav = PAGE_LABEL_CONTRACT.find(({ name }) => name === 'header link list')
   for (const [attributes, byId, unlabelled, description] of [
     [{ 'aria-labelledby': 'main-nav-aria-label' }, { 'main-nav-aria-label': 'Основная навигация' }, 0, 'a nav named by its span'],
     [{}, { 'main-nav-aria-label': 'Основная навигация' }, 1, 'a nav whose aria-labelledby was removed, its span still there'],
     [{ 'aria-labelledby': 'main-nav-aria-label' }, {}, 1, 'a nav pointing at a span that is gone'],
     [{ 'aria-labelledby': 'main-nav-aria-label' }, { 'main-nav-aria-label': '  ' }, 1, 'a nav pointing at an empty span'],
+    // Codex's probe: aria-labelledby removed, the nav named directly.
+    [{ 'aria-label': 'Основная навигация' }, {}, 0, 'a nav named by aria-label'],
+    [{ 'aria-labelledby': 'gone', 'aria-label': 'Основная навигация' }, {}, 0, 'a nav whose aria-labelledby names nothing, with aria-label to fall back on'],
+    [{ 'aria-label': '  ' }, {}, 1, 'a nav with an empty aria-label'],
   ]) {
     const [seen] = collect({ [nav.selector]: [element(attributes)] }, byId, [nav])
     if (seen.found !== 1 || seen.unlabelled !== unlabelled) {
