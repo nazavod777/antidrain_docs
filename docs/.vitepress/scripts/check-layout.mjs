@@ -308,13 +308,14 @@ export const isDrawnBorder = (style, width) =>
   style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
 
 /**
- * Whether the page has the article container at all, and every heading in it, with its permalink's
+ * The page's address, whether the page has the article container at all, and every heading in it, with its permalink's
  * name — `null` when it has no permalink — and the text it shows. Read from the headings, not from
  * the permalinks: started from the links, a page whose permalinks all vanished (a renamed class, a
  * dropped plugin) read as an empty list and passed. Read in the page, so self-contained. The shown
  * text is the heading's own nodes minus the permalink, whose only content is a zero-width space.
  */
 export const collectHeadingAnchors = () => ({
+  page: location.href,
   container: document.querySelector('.vp-doc') !== null,
   headings: [...document.querySelectorAll('.vp-doc :is(h1, h2, h3, h4, h5, h6)')].map((heading) => {
     const anchor = heading.querySelector(':scope > a.header-anchor')
@@ -357,17 +358,24 @@ const withoutQuotes = (text) => text.replace(QUOTE_MARKS, '')
  * a contact page that is one paragraph — and owes none. What an article must have is the container
  * this looks in: without it, nothing was read, and that is the finding.
  */
-/** `#id` → `id`, percent-decoding included; anything that is not a same-page fragment → null. */
-const decodedFragment = (href) => {
-  if (!href.startsWith('#')) return null
+/**
+ * The heading id a permalink leads to on `page`, percent-decoding included, or null when it leads off
+ * the page or nowhere. Resolved against the page the way a click resolves it, so `#id`,
+ * `/ru/quick-start/#id` and the full address all lead to the same heading: only `#id` used to count,
+ * and a permalink written with the page's path — which opens the right fragment — was failed.
+ */
+const fragmentOnPage = (href, page) => {
   try {
-    return decodeURIComponent(href.slice(1))
+    const here = new URL(page)
+    const target = new URL(href, here)
+    const samePage = target.origin === here.origin && target.pathname === here.pathname && target.search === here.search
+    return samePage && target.hash ? decodeURIComponent(target.hash.slice(1)) : null
   } catch {
     return null
   }
 }
 
-export const headingAnchorProblems = ({ container, headings }, { article = true } = {}) => {
+export const headingAnchorProblems = ({ page = 'about:blank', container, headings }, { article = true } = {}) => {
   const problems = []
   if (article && !container) {
     problems.push('no .vp-doc on this article, so no heading or permalink was read — the article is not where this check looks')
@@ -385,7 +393,7 @@ export const headingAnchorProblems = ({ container, headings }, { article = true 
       problems.push(`#${id}: its permalink has no href, so it is not a link`)
       continue
     }
-    if (decodedFragment(href) !== id) {
+    if (fragmentOnPage(href, page) !== id) {
       problems.push(`#${id}: its permalink leads to "${href}", not to its own heading`)
       continue
     }
@@ -2123,6 +2131,7 @@ const proveTeardown = () =>
  * read from the build before the fix; the plain one is what VitePress gets right by itself.
  */
 function selfTestHeadingAnchors() {
+  const PAGE = 'https://docs.antidrain.me/ru/quick-start/'
   const pinned = { id: '1-otkroyte-workspace', shown: '1. Откройте рабочую область' }
   const clean = [
     { ...pinned, label: 'Permalink to "1. Откройте рабочую область"' },
@@ -2131,9 +2140,12 @@ function selfTestHeadingAnchors() {
     { id: 'permit', shown: 'Что такое «Перевод по подписи (Permit)»?', label: 'Ссылка на раздел «Что такое „Перевод по подписи (Permit)“?»' },
     // A fragment written percent-encoded leads to the same heading.
     { id: 'что-такое', shown: 'Что такое', label: 'Ссылка на раздел «Что такое»', href: `#${encodeURIComponent('что-такое')}` },
+    // Codex's probe: the page's own path before the fragment, and the full address, open the same heading.
+    { id: 'key-hints-probe', shown: 'Кошелёк', label: 'Ссылка на раздел «Кошелёк»', href: '/ru/quick-start/#key-hints-probe' },
+    { id: 'key-hints-probe', shown: 'Кошелёк', label: 'Ссылка на раздел «Кошелёк»', href: `${PAGE}#key-hints-probe` },
   ]
   // A permalink leads to its own heading unless a case says otherwise.
-  const article = (headings) => ({ container: true, headings: headings.map((heading) => ({ href: heading.id ? `#${heading.id}` : null, ...heading })) })
+  const article = (headings) => ({ page: PAGE, container: true, headings: headings.map((heading) => ({ href: heading.id ? `#${heading.id}` : null, ...heading })) })
   if (headingAnchorProblems(article(clean)).length !== 0) {
     throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(article(clean)))}`)
   }
@@ -2146,6 +2158,8 @@ function selfTestHeadingAnchors() {
     [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: null }, 'has no href, so it is not a link', 'a permalink whose href was dropped'],
     [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: '#faq' }, 'leads to "#faq", not to its own heading', 'a permalink to another heading'],
     [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: '/ru/#1-otkroyte-workspace' }, 'not to its own heading', 'a permalink that leaves the page'],
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: 'https://antidrain.me/ru/quick-start/#1-otkroyte-workspace' }, 'not to its own heading', 'a permalink to the same path on another host'],
+    [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область"', href: '/ru/quick-start/' }, 'not to its own heading', 'a permalink to the page with no fragment'],
     [{ id: '', shown: 'Без id', label: 'Ссылка на раздел «Без id»', href: '#' }, 'has no id', 'a heading with no id'],
   ]
   for (const [anchor, fragment, description] of cases) {
