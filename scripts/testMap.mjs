@@ -314,6 +314,11 @@ export const RULES = [
     why: "The one script here the generated rules above cannot describe, because their premise — run by one npm script and by nothing else — stopped being true of it. It owns `launchCandidates`, the rule about which Chromium a run is allowed to use, and `check-layout.mjs` imports that rather than keeping a second answer to the same question. So a change here can decide what the layout gate measures on, and check:layout reads dist/, which brings the build with it.",
   },
   {
+    prefix: "docs/.vitepress/scripts/check-contrast.mjs",
+    scripts: ["check:contrast", "build"],
+    why: "Its generated rule above says check:contrast alone, and that stopped being the whole truth: config.ts imports `readPageColour` from it to paint the browser chrome (`theme-color`), so a change to how this file reads tokens.css also changes what every built page declares, and only the build executes config.ts.",
+  },
+  {
     prefix: "docs/.vitepress/scripts/shoot-screenshots.mjs",
     scripts: ["screenshots", "screenshots:check"],
     why: "One file behind two npm scripts, so the generated one-script rule above cannot describe it: the run that shoots and the check that compares walk the same flow through the site. Both run its --self-test first.",
@@ -1316,7 +1321,7 @@ export function selfTest() {
     throw new Error("Self-test: a check the build runs but no order spoils must stay in the plan.");
   }
 
-  if (resolve(["docs/.vitepress/scripts/check-contrast.mjs"]).coveredByBuild.length > 0) {
+  if (resolve(["docs/.vitepress/scripts/check-slugs.mjs"]).coveredByBuild.length > 0) {
     throw new Error("Self-test: a plan that does not name build must report nothing as covered.");
   }
 

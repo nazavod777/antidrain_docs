@@ -483,6 +483,20 @@ export const assertContrast = ({ tokens }) => {
   return measured
 }
 
+/**
+ * The page colour of the default (dark) theme, as tokens.css declares it: `--color-bg-primary` in
+ * the merged top-level `:root` blocks, aliases followed, as six-digit hex. config.ts paints the
+ * browser's own chrome (`theme-color`) with it. Read the way this file reads every token — comments
+ * gone, `@media` blocks skipped, whitespace around the colon and the value allowed — because a
+ * pattern match on the raw text took the first `--color-bg-primary: #…` it saw, a comment included,
+ * and missed a declaration written `--color-bg-primary : #0c0d10 ;`.
+ */
+export const readPageColour = (css, whence = 'tokens.css') => {
+  const { hex, error } = readColour(readDeclarations(css, DARK_SELECTOR, whence), 'color-bg-primary')
+  if (error) throw new Error(`${whence}: ${error}`)
+  return hex
+}
+
 /** Both palettes, read from the theme files in import order. */
 export const readThemePalettes = (sources) => {
   const dark = {}
@@ -572,6 +586,19 @@ function runSelfTest() {
   if (quoted.marker !== '"/*"' || quoted.after !== '#123456' || quoted.other !== "'a \\' /* b'") {
     throw new Error(`Contrast check self-test failed: a comment opener inside a string was read as a comment — ${JSON.stringify(quoted)}`)
   }
+  // The page colour config.ts paints the browser chrome with — the two inputs that fooled the
+  // pattern match it replaced, an alias, a value only inside @media, and one that is not hex.
+  for (const [css, want, description] of [
+    ['/* Example: --color-bg-primary: #abcdef; */\n:root { --color-bg-primary: #0c0d10; }', '#0c0d10', 'a declaration quoted in a comment above the live one'],
+    [':root {\n  --color-bg-primary : #0c0d10 ;\n}', '#0c0d10', 'whitespace around the colon and the value'],
+    [':root { --color-bg-primary: var(--page); --page: #101112; }', '#101112', 'an alias'],
+    [':root { --color-bg-primary: #0c0d10; }\n@media (forced-colors: active) { :root { --color-bg-primary: #ffffff; } }', '#0c0d10', 'a forced-colours override'],
+  ]) {
+    const read = readPageColour(css, 'fixture')
+    if (read !== want) throw new Error(`Contrast check self-test failed: readPageColour read ${read} from ${description}, not ${want}`)
+  }
+  expectFailure(() => readPageColour(':root { --color-bg-primary: Canvas; }', 'fixture'), 'write it as six-digit hex', 'a page colour that is no hex')
+  expectFailure(() => readPageColour(':root { --color-text: #ffffff; }', 'fixture'), '--color-bg-primary is not declared', 'a sheet with no page colour')
   expectFailure(
     () => readDeclarations('.something {}', ':root', 'fixture'),
     ':root not found in fixture',
