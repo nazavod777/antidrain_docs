@@ -208,11 +208,24 @@ const FOCUS_STOP = {
   outline: ['outline menu button', '.VPLocalNavOutlineDropdown > button'],
 }
 /**
- * How long a focused control's ring animations may take to finish before its ring is read. Bounded,
- * so one that never ends is a finding rather than a hang; long enough for any transition this theme
- * declares (250ms at most) many times over.
+ * Stops every CSS transition and animation while a ring is read, so what is read is the value the
+ * ring settles at, with no clock involved. Waiting for animations to end was tried for three rounds
+ * and every rule for which ones to wait for had a page it got wrong — a long decorative animation
+ * on an ancestor failed a right ring, an infinite one on the ring passed a ring that vanished. The
+ * known limits this buys: a ring that is animated is judged at rest, never mid-animation; animations
+ * started from script (`element.animate()`) are not stopped by a stylesheet; and a ring that reaches
+ * its final look only when a script reacts to `transitionend` or `animationend` is judged before
+ * that, because with motion off those events never come. Neither this theme nor VitePress does
+ * either.
+ *
+ * The selector is `*` raised to the weight of three ids with `:not(#…)`, which matches every element:
+ * as plain `*` it had no weight, and a page rule written `.DocSearch-Button { transition: … !important }`
+ * outranked it, so the ring was read mid-transition after all. A `transition` in an inline `style`
+ * with `!important` still outranks it; neither this theme nor VitePress writes one.
  */
-const FOCUS_RING_SETTLE_MS = 5_000
+const ANY_ELEMENT = '*:not(#check-layout-freeze):not(#check-layout-freeze):not(#check-layout-freeze)'
+export const FREEZE_MOTION_CSS =
+  `${ANY_ELEMENT}, ${ANY_ELEMENT}::before, ${ANY_ELEMENT}::after { transition: none !important; animation: none !important; }`
 
 export const FOCUS_RING_STOPS = {
   390: ['skip', 'title', 'search', 'toggle', 'hamburger', 'localMenu', 'outline'].map((key) => FOCUS_STOP[key]),
@@ -750,55 +763,21 @@ export const collectFocusRingSample = (regionSelector, stops = []) => {
 }
 
 /**
- * Waits until the focused control's ring is at rest, or `deadlineMs` passes: `true` when it settled,
- * `false` at the deadline. Read in the page, so self-contained. The ring used to be read straight
- * after Tab, so a control whose `outline-color` eased in was measured mid-way — the colour it passes
- * through, not the one it keeps.
- *
- * What is waited for is every running, finite animation and transition on the control and on its
- * ancestors. Not only `outline*` and `box-shadow`: a ring drawn in `currentColor` moves with a
- * transition of `color`, on the control or on an ancestor it inherits from, and a filter by property
- * name read such a ring mid-way and failed it. Not a paused one: it holds its value, and that value
- * is what is on screen — waiting for a paused decorative animation on the header held the walk to
- * the deadline. Not an infinite one: it never finishes, and a ring that loops forever has no rest to
- * wait for. Not one on a pseudo-element, which the ring is not drawn from. When the running ones end,
- * the control is looked at again — at once, and one frame later — because a transition can start the
- * moment another ends: the wait used to return while the second of two chained transitions was
- * running, and read its colour. `getAnimations()` flushes style first, so a transition Tab just
- * started is already in the list.
+ * The focused control's ring at rest: `css` (FREEZE_MOTION_CSS) is added to the page, the ring read
+ * with `collect` (collectFocusRingSample, handed in by source like readBorderSides), and the style
+ * taken away again a frame later, so the page goes on as it was. Read in the page, so self-contained.
+ * A style is applied to getComputedStyle at once, so the read sees every transition at its end.
  */
-export const settleFocusedAnimations = async (deadlineMs) => {
-  const element = document.activeElement
-  if (!element) return true
-  const shapesRing = (animation) => {
-    const effect = animation.effect
-    const target = effect?.target
-    if (!target || effect.pseudoElement || animation.playState !== 'running') return false
-    if (target !== element && !target.contains(element)) return false
-    return Number.isFinite(effect.getComputedTiming?.().endTime ?? Infinity)
-  }
-  const running = () => document.getAnimations().filter(shapesRing)
-  const deadline = performance.now() + deadlineMs
-  // `true` when `promise` settles first, `false` when the deadline does.
-  const beforeDeadline = async (promise) => {
-    const left = deadline - performance.now()
-    if (left <= 0) return false
-    let timer
-    const expired = new Promise((resolve) => { timer = setTimeout(() => resolve(false), left) })
-    try {
-      return await Promise.race([promise.then(() => true), expired])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-  for (;;) {
-    const now = running()
-    if (now.length > 0) {
-      if (!(await beforeDeadline(Promise.all(now.map((animation) => animation.finished.catch(() => null)))))) return false
-      continue
-    }
-    if (!(await beforeDeadline(new Promise((resolve) => requestAnimationFrame(() => resolve()))))) return false
-    if (running().length === 0) return true
+export const readRingAtRest = async (collect, regionSelector, stops, css) => {
+  const style = document.createElement('style')
+  style.setAttribute('data-check-layout', 'freeze-motion')
+  style.textContent = css
+  document.head.appendChild(style)
+  try {
+    return collect(regionSelector, stops)
+  } finally {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    style.remove()
   }
 }
 
@@ -824,10 +803,6 @@ export const judgeFocusRings = (samples, required) => {
   }
   for (const sample of samples) {
     const { expected } = sample
-    if (sample.settled === false) {
-      problems.push(`${sample.what}: its ring was still animating ${FOCUS_RING_SETTLE_MS}ms after Tab, so it was NOT read at rest`)
-      continue
-    }
     if (!sample.focusVisible) {
       problems.push(`${sample.what}: took keyboard focus without matching :focus-visible, so no ring rule applies to it`)
       continue
@@ -1925,12 +1900,10 @@ const runFocusRingTask = async (task, { browser, base }) => {
     const samples = []
     for (let press = 0; press < FOCUS_RING_MAX_TABS; press++) {
       await page.keyboard.press('Tab')
-      const settled = await page.evaluate(`(${settleFocusedAnimations})(${FOCUS_RING_SETTLE_MS})`)
       const sample = await page.evaluate(
-        `(${collectFocusRingSample})(${JSON.stringify(FOCUS_RING_REGION)}, ${JSON.stringify(FOCUS_RING_STOPS[width])})`,
+        `(${readRingAtRest})(${collectFocusRingSample}, ${JSON.stringify(FOCUS_RING_REGION)}, ${JSON.stringify(FOCUS_RING_STOPS[width])}, ${JSON.stringify(FREEZE_MOTION_CSS)})`,
       )
       if (!sample) continue
-      sample.settled = settled
       if (!sample.inRegion) break
       samples.push(sample)
     }
@@ -2483,9 +2456,6 @@ function selfTestFocusRingVerdict() {
     throw new Error(`Layout check self-test failed: a 1440px walk that missed X was judged ${JSON.stringify(withoutX)}`)
   }
   expectFailure(() => judgeFocusRings([ring()], []), 'needs the controls the walk must reach', 'a walk with nothing required')
-  if (!judge([ring({ settled: false })]).problems.some((problem) => problem.includes('still animating'))) {
-    throw new Error('Layout check self-test failed: a ring read before its transition ended was judged clean')
-  }
 }
 
 /**
@@ -2539,115 +2509,46 @@ function selfTestFocusStops() {
 }
 
 /**
- * The settle wait, against a stand-in document: what can move the ring is waited for — a transition
- * of any property on the control or an ancestor, a follow-up transition included; what cannot is
- * not — a paused or infinite animation, one on a pseudo-element or on an unrelated element; and one
- * that never ends returns `false` at the deadline instead of hanging the walk. Judged by what the
- * wait did, never by how long it took: a test that timed it failed whenever the machine paused the
- * process, which says nothing about the wait. A frame is the next turn of the event loop here.
+ * The read at rest, against a stand-in document: the freeze is in the page when the ring is read,
+ * and gone once a frame has passed — a read without it would measure a ring mid-transition, and a
+ * freeze left behind would stop every transition the rest of the walk and the page go on to use.
  */
-async function selfTestSettleFocusedAnimations() {
-  // Each stand-in element answers getAnimations() for itself, as Element.getAnimations() does.
-  let live = []
-  const element = (contains) => {
-    const made = { contains: (node) => node === made || contains(node) }
-    made.getAnimations = () => live.filter((item) => item.effect.target === made && !item.effect.pseudoElement)
-    return made
+async function selfTestReadRingAtRest() {
+  const events = []
+  const head = []
+  const frames = []
+  const saved = { document: globalThis.document, requestAnimationFrame: globalThis.requestAnimationFrame }
+  globalThis.document = {
+    head: { appendChild: (node) => { head.push(node); events.push('freeze added') } },
+    createElement: () => {
+      const node = { attributes: {}, setAttribute: (name, value) => { node.attributes[name] = value }, textContent: '' }
+      node.remove = () => { head.splice(head.indexOf(node), 1); events.push('freeze removed') }
+      return node
+    },
   }
-  const focused = element(() => false)
-  const ancestor = element((node) => node === focused)
-  const unrelated = element(() => false)
-  // As in a browser, an animation whose `finished` resolved is finished, and getAnimations() drops it.
-  const animation = ({ target = focused, playState = 'running', property = 'outline-color', endTime = 250, pseudoElement = null, finished }) => {
-    const made = {
-      playState,
-      transitionProperty: property,
-      effect: {
-        target,
-        pseudoElement,
-        getComputedTiming: () => ({ endTime }),
-        getKeyframes: () => [{ offset: 0, [property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())]: 'initial' }],
-      },
-      finished,
+  globalThis.requestAnimationFrame = (callback) => { frames.push(callback); events.push('frame requested') }
+  const collect = (regionSelector, stops) => {
+    const frozen = head.some((node) => node.textContent === FREEZE_MOTION_CSS)
+    events.push(frozen ? 'read while frozen' : 'read while moving')
+    return { regionSelector, stops }
+  }
+  try {
+    const reading = readRingAtRest(collect, FOCUS_RING_REGION, FOCUS_RING_STOPS[1440], FREEZE_MOTION_CSS)
+    // Nothing is taken away before the frame comes.
+    await new Promise((resolve) => setImmediate(resolve))
+    if (head.length !== 1) throw new Error(`Layout check self-test failed: the freeze was gone before the frame — ${JSON.stringify(events)}`)
+    for (const frame of frames.splice(0)) frame()
+    const sample = await reading
+    const want = ['freeze added', 'read while frozen', 'frame requested', 'freeze removed']
+    if (JSON.stringify(events) !== JSON.stringify(want) || head.length !== 0 || sample.regionSelector !== FOCUS_RING_REGION) {
+      throw new Error(`Layout check self-test failed: the ring was read at rest as ${JSON.stringify(events)}, not ${JSON.stringify(want)}`)
     }
-    finished?.then(() => { made.playState = 'finished' })
-    return made
+  } finally {
+    Object.assign(globalThis, saved)
   }
-  // Ends three turns of the event loop from now — longer than the one-frame look, so a wait that
-  // skipped it returns first — and says so. A signal, not a duration.
-  const ending = () => {
-    const state = { ended: false }
-    const turns = (left, resolve) => setImmediate(() => (left > 1 ? turns(left - 1, resolve) : resolve()))
-    state.finished = new Promise((resolve) => turns(3, resolve)).then(() => { state.ended = true })
-    return state
+  if (!/transition: none !important/.test(FREEZE_MOTION_CSS) || !/animation: none !important/.test(FREEZE_MOTION_CSS) || !FREEZE_MOTION_CSS.includes('::before')) {
+    throw new Error(`Layout check self-test failed: the freeze does not stop transitions and animations everywhere — ${FREEZE_MOTION_CSS}`)
   }
-  // Never ends, and records whether the wait so much as looked at it.
-  const watched = (options) => {
-    const state = { awaited: false }
-    state.animation = Object.defineProperty(animation(options), 'finished', {
-      get: () => { state.awaited = true; return new Promise(() => {}) },
-    })
-    return state
-  }
-  // Far beyond what any case here takes, so only the endless case ever meets a deadline: under a
-  // stall of 550ms on every callback the chained case runs for seconds, and must not fail for it.
-  const UNREACHED_DEADLINE_MS = 30_000
-  const withDocument = async (animations, deadlineMs = UNREACHED_DEADLINE_MS) => {
-    const saved = { document: globalThis.document, requestAnimationFrame: globalThis.requestAnimationFrame }
-    const unfinished = () => animations.filter((item) => item.playState !== 'finished')
-    globalThis.document = { activeElement: focused, getAnimations: unfinished }
-    live = { filter: (keep) => unfinished().filter(keep) }
-    globalThis.requestAnimationFrame = (callback) => setImmediate(callback)
-    try {
-      return await settleFocusedAnimations(deadlineMs)
-    } finally {
-      Object.assign(globalThis, saved)
-    }
-  }
-  const fail = (description, detail) => {
-    throw new Error(`Layout check self-test failed: ${description} — ${JSON.stringify(detail)}`)
-  }
-
-  for (const [options, description] of [
-    [{}, 'an outline-color transition on the control'],
-    [{ property: 'box-shadow' }, 'a box-shadow ring on the control'],
-    // Codex's probe: `outline-color: currentColor` and `transition: color 250ms` on the control.
-    [{ property: 'color' }, 'a color transition on a control whose ring is currentColor'],
-    [{ target: ancestor, property: 'color' }, 'a color transition on an ancestor the ring inherits from'],
-  ]) {
-    const ring = ending()
-    const settled = await withDocument([animation({ ...options, finished: ring.finished })])
-    if (settled !== true || !ring.ended) fail(`${description} was not waited for`, { settled, ended: ring.ended })
-  }
-
-  // The second of two chained transitions starts a turn after the first ends — as one started from a
-  // transitionend handler does — and is waited for too.
-  const animations = []
-  const first = ending()
-  let second
-  animations.push(animation({ finished: first.finished }))
-  first.finished.then(() => setImmediate(() => {
-    second = ending()
-    animations.push(animation({ finished: second.finished }))
-  }))
-  const chained = await withDocument(animations)
-  if (chained !== true || !second?.ended) fail('the second of two chained transitions was not waited for', { settled: chained, ended: second?.ended ?? 'not started' })
-
-  for (const [options, description] of [
-    [{ target: ancestor, playState: 'paused', property: 'background-position', endTime: Infinity }, 'a paused decorative animation on the header'],
-    [{ playState: 'paused' }, 'a paused ring animation, which holds its value,'],
-    [{ endTime: Infinity, property: 'opacity' }, 'an infinite animation on the control'],
-    [{ target: ancestor, endTime: Infinity, property: 'background-position' }, 'an infinite animation on an ancestor'],
-    [{ pseudoElement: '::after' }, 'an animation on the control\'s pseudo-element'],
-    [{ target: unrelated }, 'an animation on an unrelated element'],
-  ]) {
-    const other = watched(options)
-    const settled = await withDocument([other.animation])
-    if (settled !== true || other.awaited) fail(`${description} held the walk`, { settled, awaited: other.awaited })
-  }
-
-  const endless = await withDocument([animation({ finished: new Promise(() => {}) })], 80)
-  if (endless !== false) fail('a finite ring transition that never ends did not stop at the deadline', { settled: endless })
 }
 
 function expectFailure(handler, expectedFragment, description) {
@@ -3201,7 +3102,7 @@ async function runSelfTest() {
 
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
-  await selfTestSettleFocusedAnimations()
+  await selfTestReadRingAtRest()
   selfTestFocusStops()
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
