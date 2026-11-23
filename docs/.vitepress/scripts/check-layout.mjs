@@ -459,12 +459,17 @@ export const collectSpokenLabels = (rootSelector) => {
  * and passed, because the span and its text were still there. A source starting `--` is a custom
  * property's computed value, quotes dropped: the "Copied" the copy button paints once clicked.
  *
- * `per` makes the count owed the number of elements that selector finds: every code block owes its
- * own copy button. With `min: 0` and no `per`, a page whose copy buttons all vanished owed none and
- * passed.
+ * `per` makes the count owed the number of elements that selector finds — those with `perHas`
+ * inside them, when it is given: every code block owes its own copy button. With `min: 0` and no
+ * `per`, a page whose copy buttons all vanished owed none and passed.
  */
-/** A fenced code block as VitePress renders it: `<div class="language-… vp-adaptive-theme">`. */
-const CODE_BLOCK = '.vp-doc :is(div[class^="language-"], div[class*=" language-"])'
+/**
+ * A fenced code block as VitePress renders it: a `div[class*="language-"]` — the selector VitePress's
+ * own copy handler uses — with the highlighted `<pre><code>` directly inside. The class alone is not
+ * the mark: a prose note written `<div class="language-note">` has it too, and was counted as a code
+ * block that owed a copy button.
+ */
+const CODE_BLOCK = { per: '.vp-doc div[class*="language-"]', perHas: ':scope > pre > code' }
 
 export const PAGE_LABEL_CONTRACT = [
   { name: 'skip link', selector: '.VPSkipLink', source: 'text', min: 1 },
@@ -477,8 +482,8 @@ export const PAGE_LABEL_CONTRACT = [
   { name: 'social link', selector: '.VPSocialLink', source: 'aria-label', min: 1 },
   { name: 'sidebar', selector: 'nav#VPSidebarNav', source: 'aria-labelledby', min: 1, article: true },
   { name: 'previous / next pair', selector: 'nav.prev-next', source: 'aria-labelledby', min: 1, article: true },
-  { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0, per: CODE_BLOCK },
-  { name: 'code copy confirmation', selector: '.vp-doc button.copy', source: '--vp-code-copy-copied-text-content', min: 0, per: CODE_BLOCK },
+  { name: 'code copy button', selector: '.vp-doc button.copy', source: 'title', min: 0, ...CODE_BLOCK },
+  { name: 'code copy confirmation', selector: '.vp-doc button.copy', source: '--vp-code-copy-copied-text-content', min: 0, ...CODE_BLOCK },
 ]
 
 /**
@@ -498,7 +503,7 @@ export const SEARCH_DIALOG_LABEL_CONTRACT = [
  * an entry with `per` — how many it owes.
  */
 export const collectLabelContract = (contract) =>
-  contract.map(({ name, selector, source, per }) => {
+  contract.map(({ name, selector, source, per, perHas }) => {
     const found = [...document.querySelectorAll(selector)]
     const named = (element) =>
       (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
@@ -518,7 +523,7 @@ export const collectLabelContract = (contract) =>
       source,
       found: found.length,
       unlabelled: found.filter((element) => !labelOf(element)).length,
-      ...(per ? { owed: document.querySelectorAll(per).length } : {}),
+      ...(per ? { owed: [...document.querySelectorAll(per)].filter((owner) => !perHas || owner.querySelector(perHas)).length } : {}),
     }
   })
 
@@ -539,7 +544,7 @@ export const labelContractProblems = (seen, contract, { article }) => {
       continue
     }
     if (result.found < owed) {
-      const per = entry.per ? `, one per ${entry.per}` : ''
+      const per = entry.per ? `, one per ${entry.per}${entry.perHas ? ` with ${entry.perHas}` : ''}` : ''
       problems.push(`the ${entry.name} (${entry.selector}) was found ${result.found} time(s), not at least ${owed}${per} — its label was NOT read`)
     }
     if (result.unlabelled > 0) {
@@ -2274,14 +2279,20 @@ function selfTestCollectLabelContract() {
   const copy = PAGE_LABEL_CONTRACT.filter(({ name }) => name.startsWith('code copy'))
   const COPIED = '--vp-code-copy-copied-text-content'
   const button = (copied) => element({ title: 'Скопировать код' }, '', { [COPIED]: copied })
-  const block = PAGE_LABEL_CONTRACT.find(({ name }) => name === 'code copy button').per
-  for (const [blocks, buttons, judged, description] of [
-    [1, [button('"Скопировано"')], [], 'a code block with its button'],
-    [1, [], ['was found 0 time(s), not at least 1', 'was found 0 time(s), not at least 1'], 'a code block whose button vanished'],
-    [1, [button("''")], ['1 of 1 carry no text to show once copied'], 'a button that paints an empty string once copied'],
-    [0, [], [], 'a page with no code'],
+  const { per, perHas } = PAGE_LABEL_CONTRACT.find(({ name }) => name === 'code copy button')
+  // What the per selector finds: a code block has the highlighted code inside it, a prose note does not.
+  const codeBlock = () => ({ querySelector: (selector) => (selector === perHas ? {} : null) })
+  const proseNote = () => ({ querySelector: () => null })
+  for (const [owners, buttons, judged, description] of [
+    [[codeBlock()], [button('"Скопировано"')], [], 'a code block with its button'],
+    [[codeBlock()], [], ['was found 0 time(s), not at least 1', 'was found 0 time(s), not at least 1'], 'a code block whose button vanished'],
+    [[codeBlock()], [button("''")], ['1 of 1 carry no text to show once copied'], 'a button that paints an empty string once copied'],
+    [[], [], [], 'a page with no code'],
+    // Codex's probe: two code blocks and a `<div class="language-note">` paragraph.
+    [[codeBlock(), proseNote(), codeBlock()], [button('"Скопировано"'), button('"Скопировано"')], [], 'two code blocks beside a prose note classed language-note'],
+    [[codeBlock(), proseNote(), codeBlock()], [button('"Скопировано"')], ['was found 1 time(s), not at least 2', 'was found 1 time(s), not at least 2'], 'a missing button beside a prose note'],
   ]) {
-    const seen = collect({ [block]: Array.from({ length: blocks }, () => element()), '.vp-doc button.copy': buttons }, {}, copy)
+    const seen = collect({ [per]: owners, '.vp-doc button.copy': buttons }, {}, copy)
     const problems = labelContractProblems(seen, copy, { article: true })
     if (problems.length !== judged.length || !judged.every((fragment, index) => problems[index].includes(fragment))) {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(problems)}`)
