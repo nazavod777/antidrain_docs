@@ -479,9 +479,13 @@ export const PAGE_LABEL_CONTRACT = [
   { name: 'code copy confirmation', selector: '.vp-doc button.copy', source: '--vp-code-copy-copied-text-content', min: 0, per: CODE_BLOCK },
 ]
 
-/** The open search dialog's own labels — four key hints and three icon buttons. */
+/**
+ * The open search dialog's own labels — four key hints and three icon buttons. The key hints are
+ * read in the dialog's footer only: a result excerpt is the article's own text, and an article that
+ * writes <kbd>Tab</kbd> put an unlabelled `kbd` in the dialog that no reader announces as a hint.
+ */
 export const SEARCH_DIALOG_LABEL_CONTRACT = [
-  { name: 'key hint', selector: '.VPLocalSearchBox kbd', source: 'aria-label', min: 4 },
+  { name: 'key hint', selector: '.VPLocalSearchBox .search-keyboard-shortcuts kbd', source: 'aria-label', min: 4 },
   { name: 'back button', selector: '.VPLocalSearchBox .back-button', source: 'title', min: 1 },
   { name: 'detailed-list toggle', selector: '.VPLocalSearchBox .toggle-layout-button', source: 'title', min: 1 },
   { name: 'clear button', selector: '.VPLocalSearchBox .clear-button', source: 'title', min: 1 },
@@ -2198,6 +2202,7 @@ function selfTestSpokenLabels() {
     [PAGE_LABEL_CONTRACT, { 'code copy button': { found: 0, owed: 1 } }, true, 'code copy button (.vp-doc button.copy) was found 0 time(s), not at least 1, one per', 'a code block whose copy button vanished'],
     [PAGE_LABEL_CONTRACT, { 'code copy confirmation': { found: 1, unlabelled: 1, owed: 1 } }, true, '1 of 1 carry no text to show once copied', 'a copy button that shows nothing once copied'],
     [SEARCH_DIALOG_LABEL_CONTRACT, { 'key hint': { found: 3 } }, true, 'not at least 4', 'a dialog with three key hints'],
+    [SEARCH_DIALOG_LABEL_CONTRACT, { 'key hint': { found: 4, unlabelled: 1 } }, true, '1 of 4 carry no aria-label', 'a key hint that lost its label'],
   ]
   for (const [contract, overrides, article, fragment, description] of contractCases) {
     const judged = labelContractProblems(full(contract, overrides), contract, { article })
