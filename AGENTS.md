@@ -162,7 +162,8 @@ concept, so most have no site string to copy; where the site does name the same
 thing, its string is used verbatim and the key is given. They live in
 `docs/.vitepress/chromeLabels.ts` (wired from `config.ts`), not on the glossary
 page, which explains words a reader meets in the product. The English column is
-VitePress's own wording, left as it is.
+VitePress's own wording wherever the site has no string for the same control;
+where it has one, the English is the site's too.
 
 | Where | EN | RU | Source |
 | --- | --- | --- | --- |
@@ -177,16 +178,14 @@ VitePress's own wording, left as it is.
 | Code block copy button | Copy Code | Скопировать код | docs, in the site's «Скопировать …» form |
 | Code block, once copied | Copied | Скопировано | VitePress itself; the same as site `common.copied` |
 | Search key hints | enter, up arrow, down arrow, escape | клавиша Enter, стрелка вверх, стрелка вниз, клавиша Esc | docs |
-| EN/RU toggle | Переключить на русский | EN/RU: Переключить язык на английский | site `lang.switchToEnglish`, behind the site toggle's `EN/RU: ` |
+| EN/RU toggle | EN/RU: Switch language to Russian | EN/RU: Переключить язык на английский | site `lang.switchToRussian` / `lang.switchToEnglish`, behind the site toggle's `EN/RU: ` |
 
-The toggle's EN cell is what an English page says, in Russian, because it names
-the language it switches to; the site's toggle speaks the page's language
-instead. The heading permalink names the heading's rendered text, never its
+The heading permalink names the heading's rendered text, never its
 markdown source, so a pinned `{#old-anchor}` is not read aloud.
 
 `check:layout` reads every one of these on every Russian page and in the open
-search dialog, and fails on a label that is English with no Cyrillic in it —
-so a VitePress upgrade that adds a new English label is caught, and one that
+search dialog, and fails on a label that is English with no Cyrillic in it; on
+an English page it fails on one with Cyrillic in it. So a VitePress upgrade that adds a new English label is caught, and one that
 moves a label `chromeLabels.ts` rewrites fails the build outright.
 
 ## Repo invariants

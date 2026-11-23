@@ -39,14 +39,15 @@ const href = computed(() =>
 /**
  * Announce the action, not the current state — this is a control, not a label.
  *
- * On a Russian page the label is the site's own, `EN/RU: ` + `lang.switchToEnglish`
+ * The label is the site's own, `EN/RU: ` + `lang.switchToRussian` / `lang.switchToEnglish`
  * (`src/components/Header/LanguageToggle.tsx`, `src/constants/translations/appChrome.ts`): in the
- * page's language, so a Russian voice reads it, and opening with the codes the control shows, so a
- * voice-control user can say what they see. It used to be "Switch to English", which a Russian
- * screen reader spells out in Russian phonetics.
+ * page's language, so the page's screen-reader voice reads it, and opening with the codes the
+ * control shows, so a voice-control user can say what they see. It used to name the target
+ * language in that language — "Switch to English" on a Russian page, «Переключить на русский» on
+ * an English one — which a voice set to the page's language spells out in the wrong phonetics.
  */
 const label = computed(() =>
-  target.value === 'ru' ? 'Переключить на русский' : 'EN/RU: Переключить язык на английский',
+  target.value === 'ru' ? 'EN/RU: Switch language to Russian' : 'EN/RU: Переключить язык на английский',
 )
 </script>
 

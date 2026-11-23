@@ -376,22 +376,29 @@ const CYRILLIC = /[А-Яа-яЁё]/
  * product term that stays Latin (`Перевод по подписи (Permit)`) passes, and so does an English
  * label inside an element that declares itself English, and a label that only repeats the text its
  * element already shows — the outline's `title` on a glossary heading such as "nonce" says nothing
- * the page does not. One finding per label pattern, counted,
- * so a page with forty headings reports its permalinks once.
+ * the page does not. The mirror holds on an English page: a label there with Cyrillic in it, quotes
+ * aside, is Russian read by an English voice — the EN/RU toggle said «Переключить на русский» on
+ * every English page. One finding per label pattern, counted, so a page with forty headings reports
+ * its permalinks once.
  */
 export const untranslatedLabelProblems = (labels) => {
   const patterns = new Map()
   for (const { where, source, text, lang, repeatsShownText } of labels) {
-    if (!/^ru\b/i.test(lang) || repeatsShownText || NAMES_KEPT_IN_LATIN.has(text)) continue
+    if (repeatsShownText || NAMES_KEPT_IN_LATIN.has(text)) continue
     const own = text.replace(QUOTED_TEXT, '"…"')
-    if (!LATIN_WORD.test(own) || CYRILLIC.test(own)) continue
+    const russianPage = /^ru\b/i.test(lang)
+    const wrong = russianPage
+      ? LATIN_WORD.test(own) && !CYRILLIC.test(own)
+      : /^en\b/i.test(lang) && CYRILLIC.test(own)
+    if (!wrong) continue
+    const language = russianPage ? 'English on a Russian page' : 'Russian on an English page'
     const key = `${where}\u0000${source}\u0000${own}`
-    const seen = patterns.get(key) ?? { where, source, own, count: 0 }
+    const seen = patterns.get(key) ?? { where, source, own, language, count: 0 }
     seen.count += 1
     patterns.set(key, seen)
   }
-  return [...patterns.values()].map(({ where, source, own, count }) =>
-    `${where}: its ${source} "${own}" is English on a Russian page${count > 1 ? ` (${count} times)` : ''}`)
+  return [...patterns.values()].map(({ where, source, own, language, count }) =>
+    `${where}: its ${source} "${own}" is ${language}${count > 1 ? ` (${count} times)` : ''}`)
 }
 
 /**
@@ -1850,6 +1857,8 @@ function selfTestSpokenLabels() {
     { where: 'a.header-anchor', source: 'aria-label', text: 'Permalink to "Quick Start"', lang: 'en' },
     { where: 'VPLocalSearchBox kbd', source: 'aria-label', text: 'enter', lang: 'en-US' },
     { ...ru('VPDocOutlineItem a.outline-link', 'title', 'nonce'), repeatsShownText: true },
+    { where: 'a.lang-toggle', source: 'aria-label', text: 'EN/RU: Switch language to Russian', lang: 'en-US' },
+    { where: 'a.header-anchor', source: 'aria-label', text: 'Permalink to "Что такое RPC?"', lang: 'en' },
   ]
   if (untranslatedLabelProblems(clean).length !== 0) {
     throw new Error(`Layout check self-test failed: clean labels were judged ${JSON.stringify(untranslatedLabelProblems(clean))}`)
@@ -1862,6 +1871,7 @@ function selfTestSpokenLabels() {
     [ru('VPDoc button.copy', 'CSS content once copied', 'Copied'), '"Copied" is English', 'the copied flash'],
     [{ ...ru('VPDoc button.copy', 'title', 'Copy Code'), repeatsShownText: false }, '"Copy Code" is English', 'the copy button'],
     [{ where: 'a.lang-toggle', source: 'title', text: 'Switch to English', lang: 'ru-RU' }, 'is English on a Russian page', 'a region-tagged Russian page'],
+    [{ where: 'a.lang-toggle', source: 'aria-label', text: 'Переключить на русский', lang: 'en' }, 'is Russian on an English page', 'the English toggle naming its target in Russian'],
   ]
   for (const [label, fragment, description] of cases) {
     if (!untranslatedLabelProblems([label]).some((problem) => problem.includes(fragment))) {
@@ -2664,7 +2674,7 @@ async function main() {
   }
 
   console.log(summaryLine(selection, completed, concurrency))
-  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, no English label spoken on a Russian page, the header and footer naming the product\'s places as the site does.')
+  console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, every spoken label in its page\'s language, the header and footer naming the product\'s places as the site does.')
   if (selection.withForcedColors) {
     const measured = tasks
       .map((task, index) => ({ task, samples: results[index]?.samples }))
