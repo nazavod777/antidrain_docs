@@ -306,14 +306,15 @@ export const isDrawnBorder = (style, width) =>
   style !== 'none' && style !== 'hidden' && Number.parseFloat(width) > 0
 
 /**
- * Every heading in the article, with its permalink's name — `null` when it has no permalink — and
- * the text it shows. Read from the headings, not from the permalinks: started from the links, a
- * page whose permalinks all vanished (a renamed class, a dropped plugin) read as an empty list and
- * passed. Read in the page, so self-contained. The shown text is the heading's own nodes minus the
- * permalink, whose only content is a zero-width space.
+ * Whether the page has the article container at all, and every heading in it, with its permalink's
+ * name — `null` when it has no permalink — and the text it shows. Read from the headings, not from
+ * the permalinks: started from the links, a page whose permalinks all vanished (a renamed class, a
+ * dropped plugin) read as an empty list and passed. Read in the page, so self-contained. The shown
+ * text is the heading's own nodes minus the permalink, whose only content is a zero-width space.
  */
-export const collectHeadingAnchors = () =>
-  [...document.querySelectorAll('.vp-doc :is(h1, h2, h3, h4, h5, h6)')].map((heading) => {
+export const collectHeadingAnchors = () => ({
+  container: document.querySelector('.vp-doc') !== null,
+  headings: [...document.querySelectorAll('.vp-doc :is(h1, h2, h3, h4, h5, h6)')].map((heading) => {
     const anchor = heading.querySelector(':scope > a.header-anchor')
     const shown = [...heading.childNodes]
       .filter((node) => node !== anchor)
@@ -322,10 +323,11 @@ export const collectHeadingAnchors = () =>
       .replace(/\s+/g, ' ')
       .trim()
     return { id: heading.id, label: anchor ? anchor.getAttribute('aria-label') ?? '' : null, shown }
-  })
+  }),
+})
 
-/** A page in a locale tree is an article, and an article has headings — the root picker has none. */
-export const expectsHeadings = (url) => /^\/(ru|en)\//.test(url)
+/** A page in a locale tree is an article; the root picker is not — it has no article container. */
+export const isArticle = (url) => /^\/(ru|en)\//.test(url)
 
 /** Characters a heading's markdown source carries and its rendered text never does. */
 const MARKDOWN_SOURCE_SYNTAX = /[{}`*]/
@@ -338,15 +340,18 @@ const withoutQuotes = (text) => text.replace(QUOTE_MARKS, '')
  * markdown SOURCE, so a heading pinned to its old anchor — `## Text {#old-anchor}`, which AGENTS.md
  * requires whenever deployed heading text changes — announced the pin as part of its name: "Permalink
  * to "1. Откройте рабочую область {#1-otkroyte-workspace}"", on 116 headings. The name is read
- * against the text the heading renders, so the wording around it is free to be localised. Every
- * heading must carry one, and an article with no headings at all means nothing was read.
+ * against the text the heading renders, so the wording around it is free to be localised.
+ *
+ * Every heading the article has must carry one; an article with no headings is a legitimate page —
+ * a contact page that is one paragraph — and owes none. What an article must have is the container
+ * this looks in: without it, nothing was read, and that is the finding.
  */
-export const headingAnchorProblems = (anchors, { expectHeadings = true } = {}) => {
+export const headingAnchorProblems = ({ container, headings }, { article = true } = {}) => {
   const problems = []
-  if (expectHeadings && anchors.length === 0) {
-    problems.push('no heading found in .vp-doc, so no permalink was read — the article is not where this check looks')
+  if (article && !container) {
+    problems.push('no .vp-doc on this article, so no heading or permalink was read — the article is not where this check looks')
   }
-  for (const { id, label, shown } of anchors) {
+  for (const { id, label, shown } of headings) {
     if (label === null) {
       problems.push(`#${id}: the heading "${shown}" has no permalink`)
       continue
@@ -1585,13 +1590,13 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
     // every heading, every chrome label and the header's and footer's place names on every page.
     if (task.axe && theme === 'dark') {
       const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
-      for (const problem of headingAnchorProblems(anchors, { expectHeadings: expectsHeadings(url) })) fail(problem)
+      for (const problem of headingAnchorProblems(anchors, { article: isArticle(url) })) fail(problem)
       const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
       for (const problem of untranslatedLabelProblems(labels)) fail(problem)
       const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
-      for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: expectsHeadings(url) })) fail(problem)
+      for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: isArticle(url) })) fail(problem)
       const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS)})`)
-      for (const problem of chromePlaceNameProblems(chrome, { article: expectsHeadings(url) })) fail(problem)
+      for (const problem of chromePlaceNameProblems(chrome, { article: isArticle(url) })) fail(problem)
     }
 
     for (const problem of consoleProblems) fail(problem)
@@ -2029,8 +2034,9 @@ function selfTestHeadingAnchors() {
     { id: 'faq', shown: 'FAQ', label: 'Permalink to "FAQ"' },
     { id: 'permit', shown: 'Что такое «Перевод по подписи (Permit)»?', label: 'Ссылка на раздел «Что такое „Перевод по подписи (Permit)“?»' },
   ]
-  if (headingAnchorProblems(clean).length !== 0) {
-    throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(clean))}`)
+  const article = (headings) => ({ container: true, headings })
+  if (headingAnchorProblems(article(clean)).length !== 0) {
+    throw new Error(`Layout check self-test failed: clean permalinks were judged ${JSON.stringify(headingAnchorProblems(article(clean)))}`)
   }
   const cases = [
     [{ ...pinned, label: 'Permalink to "1. Откройте рабочую область {#1-otkroyte-workspace}"' }, 'markdown source the heading does not show', 'a pinned anchor in the name'],
@@ -2040,18 +2046,22 @@ function selfTestHeadingAnchors() {
     [{ ...pinned, label: null }, 'has no permalink', 'a heading whose permalink vanished'],
   ]
   for (const [anchor, fragment, description] of cases) {
-    if (!headingAnchorProblems([anchor]).some((problem) => problem.includes(fragment))) {
-      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(headingAnchorProblems([anchor]))}`)
+    if (!headingAnchorProblems(article([anchor])).some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(headingAnchorProblems(article([anchor])))}`)
     }
   }
-  if (!headingAnchorProblems([], { expectHeadings: true }).some((problem) => problem.includes('no heading found'))) {
-    throw new Error('Layout check self-test failed: an article with no headings read as clean')
+  // A one-paragraph article owes no permalink; an article whose container is gone was not read.
+  if (headingAnchorProblems(article([]), { article: true }).length !== 0) {
+    throw new Error(`Layout check self-test failed: an article with no headings was judged ${JSON.stringify(headingAnchorProblems(article([])))}`)
   }
-  if (headingAnchorProblems([], { expectHeadings: false }).length !== 0) {
-    throw new Error('Layout check self-test failed: the root picker, which has no headings, was judged')
+  if (!headingAnchorProblems({ container: false, headings: [] }, { article: true }).some((problem) => problem.includes('no .vp-doc on this article'))) {
+    throw new Error('Layout check self-test failed: an article without its container read as clean')
   }
-  if (!expectsHeadings('/ru/quick-start/') || !expectsHeadings('/en/') || expectsHeadings('/')) {
-    throw new Error('Layout check self-test failed: expectsHeadings does not tell an article from the root picker')
+  if (headingAnchorProblems({ container: false, headings: [] }, { article: false }).length !== 0) {
+    throw new Error('Layout check self-test failed: the root picker, which has no article container, was judged')
+  }
+  if (!isArticle('/ru/quick-start/') || !isArticle('/en/') || isArticle('/')) {
+    throw new Error('Layout check self-test failed: isArticle does not tell an article from the root picker')
   }
 }
 
