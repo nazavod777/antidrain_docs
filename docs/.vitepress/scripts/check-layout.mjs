@@ -197,9 +197,11 @@ const FOCUS_STOP = {
   cta: ['header button', '.VPNavBarMenu .VPNavBarMenuLink'],
   extra: ['"…" flyout', '.VPNavBarExtra .button'],
   appearance: ['theme switch', '.VPNavBarAppearance .VPSwitchAppearance'],
-  // One stop per link, by address: by class alone, reaching Telegram counted for X as well.
-  telegram: ['Telegram link', `.VPNavBarSocialLinks .VPSocialLink[href="${SOCIAL_URLS.telegram}"]`],
-  x: ['X link', `.VPNavBarSocialLinks .VPSocialLink[href="${SOCIAL_URLS.x}"]`],
+  // One stop per link, by address — a third element, compared as a normalised URL: by class alone,
+  // reaching Telegram counted for X as well; by `href` as written, X at https://X.COM:443/… was
+  // reached and reported missed.
+  telegram: ['Telegram link', '.VPNavBarSocialLinks .VPSocialLink', SOCIAL_URLS.telegram],
+  x: ['X link', '.VPNavBarSocialLinks .VPSocialLink', SOCIAL_URLS.x],
   toggle: ['EN/RU toggle', 'a.lang-toggle'],
   hamburger: ['hamburger', '.VPNavBarHamburger'],
   localMenu: ['sidebar menu button', '.VPLocalNav .menu'],
@@ -712,6 +714,15 @@ export const collectFocusRingSample = (regionSelector, stops = []) => {
   const expected = { style: probeStyle.outlineStyle, width: probeStyle.outlineWidth, colour: probeStyle.outlineColor }
   probe.remove()
 
+  // A stop with an address is reached when the control's link resolves to it, as the browser does.
+  const goesTo = (href) => {
+    try {
+      const own = element.getAttribute('href')
+      return own !== null && new URL(own, document.baseURI).href === new URL(href, document.baseURI).href
+    } catch {
+      return false
+    }
+  }
   const style = getComputedStyle(element)
   const rect = element.getBoundingClientRect()
   const extent = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth)
@@ -725,7 +736,7 @@ export const collectFocusRingSample = (regionSelector, stops = []) => {
   return {
     what: `${element.tagName.toLowerCase()}${element.classList.length ? `.${[...element.classList][0]}` : ''} "${label}"`,
     inRegion: Boolean(element.closest(regionSelector)),
-    stops: stops.filter(([, selector]) => element.matches(selector)).map(([name]) => name),
+    stops: stops.filter(([, selector, href]) => element.matches(selector) && (!href || goesTo(href))).map(([name]) => name),
     focusVisible: element.matches(':focus-visible'),
     style: style.outlineStyle,
     width: style.outlineWidth,
@@ -806,9 +817,9 @@ export const judgeFocusRings = (samples, required) => {
   if (samples.length === 0) {
     problems.push('Tab never landed on a header control, so no focus ring was measured')
   }
-  for (const [name, selector] of required) {
+  for (const [name, selector, href] of required) {
     if (!samples.some((sample) => sample.stops?.includes(name))) {
-      problems.push(`Tab never reached the ${name} (${selector}), so its focus ring was NOT measured`)
+      problems.push(`Tab never reached the ${name} (${selector}${href ? ` to ${href}` : ''}), so its focus ring was NOT measured`)
     }
   }
   for (const sample of samples) {
@@ -2478,6 +2489,56 @@ function selfTestFocusRingVerdict() {
 }
 
 /**
+ * Which stops the focus collector says a control is, against a stand-in document: the social links
+ * by address, written any way that resolves to it. Codex's probe is X at https://X.COM:443/….
+ */
+function selfTestFocusStops() {
+  const wide = FOCUS_RING_STOPS[1440]
+  const stopsOf = (href) => {
+    const link = {
+      tagName: 'A',
+      classList: ['VPSocialLink'],
+      textContent: '',
+      parentElement: null,
+      getAttribute: (name) => ({ href, 'aria-label': 'X' })[name] ?? null,
+      matches: (selector) => selector === '.VPNavBarSocialLinks .VPSocialLink' || selector === ':focus-visible',
+      closest: () => link,
+      getBoundingClientRect: () => ({ top: 10, left: 1300, bottom: 50, right: 1340 }),
+    }
+    const saved = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, innerWidth: globalThis.innerWidth, innerHeight: globalThis.innerHeight }
+    Object.assign(globalThis, {
+      document: {
+        activeElement: link,
+        baseURI: 'https://docs.antidrain.me/ru/quick-start/',
+        body: { appendChild: () => {} },
+        documentElement: {},
+        createElement: () => ({ style: {}, remove: () => {} }),
+      },
+      getComputedStyle: () => ({ outlineStyle: 'solid', outlineWidth: '2px', outlineColor: 'rgb(79, 220, 192)', outlineOffset: '2px', backgroundColor: 'rgb(12, 13, 16)', opacity: '1' }),
+      innerWidth: 1440,
+      innerHeight: 900,
+    })
+    try {
+      return collectFocusRingSample(FOCUS_RING_REGION, wide).stops
+    } finally {
+      Object.assign(globalThis, saved)
+    }
+  }
+  for (const [href, want, description] of [
+    [SOCIAL_URLS.x, ['X link'], 'X as config.ts writes it'],
+    [SOCIAL_URLS.x.replace('x.com', 'X.COM:443'), ['X link'], 'X with a capitalised host and the default port'],
+    [SOCIAL_URLS.telegram, ['Telegram link'], 'Telegram'],
+    ['https://x.com/someone-else', [], 'another address'],
+    [null, [], 'a link with no href'],
+  ]) {
+    const stops = stopsOf(href)
+    if (JSON.stringify(stops) !== JSON.stringify(want)) {
+      throw new Error(`Layout check self-test failed: the focus collector read ${description} as ${JSON.stringify(stops)}, not ${JSON.stringify(want)}`)
+    }
+  }
+}
+
+/**
  * The settle wait, against a stand-in document: what can move the ring is waited for — a transition
  * of any property on the control or an ancestor, a follow-up transition included; what cannot is
  * not — a paused or infinite animation, one on a pseudo-element or on an unrelated element; and one
@@ -3141,6 +3202,7 @@ async function runSelfTest() {
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
   await selfTestSettleFocusedAnimations()
+  selfTestFocusStops()
   selfTestHeadingAnchors()
   selfTestSpokenLabels()
   selfTestCollectLabelContract()
