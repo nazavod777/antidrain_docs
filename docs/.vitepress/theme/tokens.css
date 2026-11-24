@@ -489,13 +489,11 @@
      `:disabled`/`[aria-disabled='true']` is excluded for the selectors whose own disabled rule
      already repaints `background`/`color` (checked per file, not assumed) — those are already fine
      and this must not fight that rule's own, deliberately different, disabled look. `.ac__withdraw`
-     and `.step-nav__num` are the two exceptions: their disabled state only dims `opacity`, which
-     scales a foreground and background that are already identical by the same factor and so keeps
-     them identical — the label stays invisible, dimmer. That combination is reachable
-     (`WorkspacePage` can lock the very step it is currently on), so those two are fixed
-     unconditionally rather than left for the "disabled excluded on purpose" reasoning above, which is
-     about not marking a locked control as chosen — a reason that has nothing to do with whether its
-     label can be read.
+     is the exception: its disabled state only dims `opacity`, which scales a foreground and
+     background that are already identical by the same factor and so keeps them identical — the
+     label stays invisible, dimmer. So it is fixed unconditionally rather than left for the
+     "disabled excluded on purpose" reasoning above, which is about not marking a locked control as
+     chosen — a reason that has nothing to do with whether its label can be read.
 
      **The backplate claim above is measured, and the measurement also settles what it is not.**
      `.app__chunk-error-action` was rendered in a forced-colours Chromium and a forced-colours Gecko
@@ -537,7 +535,6 @@
   .ac__withdraw.ac__withdraw.ac__withdraw:not([inert]):not([hidden]),
   .sim-cfg__run:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
   .modal__submit:not(:disabled):not([aria-disabled='true']):not([inert]):not([hidden]),
-  .step-nav__btn--active .step-nav__num:not([inert]):not([hidden]),
   /* All of the sender's buttons, not one: `--send` was fixed alone and its siblings carry the same
      `:hover` pattern with `--color-success` and `--color-warning` in place of the accent, both of
      which this palette also sends to `CanvasText`.
