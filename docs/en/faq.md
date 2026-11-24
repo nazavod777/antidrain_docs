@@ -75,7 +75,7 @@ It is the main coin used for gas on a network: ETH, BNB, POL, and similar coins.
 
 ## What is RPC?
 
-It is the connection to the network. Through RPC, the site reads balances, checks chain ID, runs simulation, and sends the transaction. If RPC is bad or unavailable from the browser, choose another one.
+It is the connection to the network. Through RPC, the site reads balances, checks chain ID, runs simulation, and sends the transaction. If RPC is bad or unavailable from the browser, choose another one: open **Your own RPC address** in the network selector in the header and enter another address. [RPC Does Not Work](/en/troubleshooting#rpc-does-not-work) walks through it.
 
 ## What if I have a tx hash but the UI shows an error?
 

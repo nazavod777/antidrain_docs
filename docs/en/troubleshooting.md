@@ -59,12 +59,14 @@ Do not paste a seed phrase into a private-key field. A private key is one `0x...
 Try:
 
 - Refresh the page
-- Select another RPC
+- Open **Your own RPC address** in the network selector and enter another address (how, below)
 - Check chain ID
 - Check your internet connection
 - Try again later
 
 RPC must be reachable from the browser. If an RPC blocks browser requests, choose another RPC with CORS support.
+
+Another RPC address goes in the network selector at the top of the page. Open it: under the list of networks is a button, **Your own RPC address**. In simple mode the field behind it stays hidden until you press it. With the header toggle on **Advanced**, or once the field already holds an address or a check result, it is shown from the start. Inside are the advice *Use an MEV-Protected RPC* and the field. Paste an address that starts with `https://` and press Enter, or the check mark at the end of the field (**Check and use this RPC address**). The site asks that address which network it serves and switches to that network, so take an address for the network your assets are on. *RPC is valid and ready to use.* means it is in use now. *This RPC cannot be used from the browser because direct requests are blocked or rejected. Enter another address.* is the browser block described above.
 
 ## Chain ID Does Not Match
 
@@ -73,7 +75,7 @@ This means the selected RPC is answering for the wrong network.
 For example, you selected Ethereum, but the RPC responds as another chain. The header says *The selected RPC either answered with the wrong chain, or did not answer at all.* Do not continue:
 
 1. select the correct network;
-2. choose another RPC;
+2. open **Your own RPC address** in the network selector and enter another address — see [RPC Does Not Work](#rpc-does-not-work);
 3. refresh the balance;
 4. go through the steps again.
 
@@ -96,7 +98,7 @@ If the asset is in the wallet but DeBank does not show it, this is not always a 
 On step 5, **Check**, the site prepares the rescue itself before you can simulate it. When something stops it, the step says why in one sentence — for example *Nothing is selected to rescue.* or *Your rescue could not be prepared. Nothing was sent.* — and offers one button. Nothing has been sent and nothing has been spent at that point.
 
 - **Go to:** and a step name — **Go to: What to rescue**, **Go to: Where to send** or **Go to: Gas wallet** — means the thing to fix was entered on that step. Fix it there and come back to **Check**; the rescue is prepared again by itself.
-- **Try again** means nothing earlier is wrong: an answer from the network is missing or still on its way, or a permit has to be signed again. Press it; if the same sentence comes back, choose another RPC in the header.
+- **Try again** means nothing earlier is wrong: an answer from the network is missing or still on its way, or a permit has to be signed again. Press it; if the same sentence comes back, open **Your own RPC address** in the network selector in the header and enter another address for this network.
 
 If **Check** instead says *This plan can no longer be sent*, the plan on screen was prepared before an update or from entries that have changed since: press **Prepare again**.
 

@@ -52,8 +52,8 @@ Before withdrawing, check:
 | Balance is zero | No assets on the gas wallet to withdraw |
 | Recipient is invalid | Enter the correct recipient address |
 | Recipient equals the gas wallet | Cannot send to the same address |
-| RPC is unavailable | Check your connection and try another RPC |
-| chain ID does not match | Wrong network selected, choose the correct one |
+| RPC is unavailable | Check your connection, then open **Your own RPC address** in the network selector in the header and enter another address |
+| chain ID does not match | The RPC answered for a different network: check that the right network is selected; if it is, open **Your own RPC address** in the network selector in the header and enter an address for this network |
 | Gas is not enough | Insufficient funds on the gas wallet for gas |
 | Token is not found | Token contract is not supported |
 

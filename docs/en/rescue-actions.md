@@ -43,7 +43,7 @@ Under the cards, **Wallets to clear** lists your compromised wallets with a tick
 
 Because nothing moves, this method needs no safe address: on **Where to send** it says *This rescue moves nothing, so no address is needed.*
 
-Before it prepares the rescue, the **Check** step reads every wallet again — the gas wallet included — for where it stands in its queue of transactions (its [nonce](/en/glossary#nonce)) and whether it really has a delegation to remove. If a compromised wallet's read fails, it says so and offers **Try again**, which asks the network again and sends nothing. If the gas wallet's read fails, the button is **Go to: Gas wallet**. One case pressing **Try again** alone does not fix: *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network or RPC address in the header, then try again.*
+Before it prepares the rescue, the **Check** step reads every wallet again — the gas wallet included — for where it stands in its queue of transactions (its [nonce](/en/glossary#nonce)) and whether it really has a delegation to remove. If a compromised wallet's read fails, it says so and offers **Try again**, which asks the network again and sends nothing. If the gas wallet's read fails, the button is **Go to: Gas wallet**. One case pressing **Try again** alone does not fix: *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network in the header’s network selector, or open “Your own RPC address” there and enter another address, then try again.*
 
 When to Stop:
 
@@ -186,7 +186,7 @@ You do not choose a deadline: the signature is made on **Check** and is valid fo
 When to Stop:
 
 - The token is refused, and **Check again** gives the same answer
-- The token shows that the check did not get an answer, and **Retry check** does not help — switch the RPC endpoint and try again
+- The token shows that the check did not get an answer, and **Retry check** does not help — open **Your own RPC address** in the network selector in the header, enter another address and try again
 - The row warns that the wallet is delegated: *This compromised wallet is delegated, and some tokens refuse its signatures, so this Permit may fail. “Remove delegation” first makes it usable.*
 - Signing fails on **Check**
 - You do not understand what amount will move or what minimum should arrive

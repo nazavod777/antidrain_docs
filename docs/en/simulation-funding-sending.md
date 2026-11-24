@@ -42,8 +42,8 @@ Sentences that send you back to an earlier step include:
 Sentences answered with **Try again** include:
 
 - *Whether a wallet is delegated is not known yet.* — a reading is still on its way. Wait a moment, then press **Try again**.
-- *Whether a token supports permits could not be read.* or *The transaction count of the wallets listed below could not be read.* — the network did not answer; the second one lists the wallets under it. If pressing **Try again** brings the same sentence back, choose another [RPC](/en/glossary#rpc) address for this network in the header.
-- *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network or RPC address in the header, then try again.* — do what it says; trying again with the same address will not help.
+- *Whether a token supports permits could not be read.* or *The transaction count of the wallets listed below could not be read.* — the network did not answer; the second one lists the wallets under it. If pressing **Try again** brings the same sentence back, open **Your own RPC address** in the network selector in the header and enter another [RPC](/en/glossary#rpc) address for this network.
+- *The network selected in the header refuses requests from a browser, so the wallets could not be checked. Choose another network in the header’s network selector, or open “Your own RPC address” there and enter another address, then try again.* — do what it says; trying again with the same address will not help.
 - *A permit has expired.*, *A permit expires too soon to send safely.* or *A permit could not be signed.* — this step makes the signatures itself, so **Try again** signs them afresh. Once the rescue is prepared, signatures that run short get a sentence of their own and the **Sign again** button instead — see [When Permit Signatures Are Expiring](#when-permit-signatures-are-expiring).
 - *Your rescue could not be prepared. Nothing was sent.* — something went wrong that has no sentence of its own.
 
@@ -115,7 +115,7 @@ The check did not run to an answer. The site could not reach the network it chec
 
 If there is no **Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
 
-If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Check Again** may help; if it keeps failing, check your connection and try another [RPC](/en/glossary#rpc) address for this network in the selector. A simulation that could not finish is not evidence that the transaction itself will fail.
+If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Check Again** may help; if it keeps failing, check your connection, then open **Your own RPC address** in the network selector in the header and try another [RPC](/en/glossary#rpc) address for this network. A simulation that could not finish is not evidence that the transaction itself will fail.
 
 ::: tip An Open Question, Not a Verdict
 
@@ -153,7 +153,7 @@ The button at the bottom of this card — **Continue Anyway** — is only for so
 
 :::
 
-**What you change, you change on the step where you entered it.** What to rescue and the method are on step 2, the safe address on step 3, the gas wallet on step 4; the network and the RPC are in the header. The row of numbered steps across the top of the page takes you to each — on a phone that row shows only the numbers, so look for the number. When you come back to **Check**, the rescue is prepared again from what you entered now; then run the simulation again.
+**What you change, you change on the step where you entered it.** What to rescue and the method are on step 2, the safe address on step 3, the gas wallet on step 4; the network and the RPC are in the network selector in the header, the RPC behind **Your own RPC address**. The row of numbered steps across the top of the page takes you to each — on a phone that row shows only the numbers, so look for the number. When you come back to **Check**, the rescue is prepared again from what you entered now; then run the simulation again.
 
 **Continue Anyway** is built like **Continue Without the Check** on the other card and means something else. It needs the header toggle on **Advanced** in the same way, and it has a tick box of its own — but that tick box says something stronger: *I understand this transaction was not verified by simulation and may fail or spend funds unexpectedly.* What differs is what you accept by pressing it: here, a risk somebody measured; there, the absence of a measurement. This is the one to be slow about.
 
@@ -444,7 +444,7 @@ Switching networks does not help here, and that is the whole difference from the
 What to do:
 
 1. Press **Check again**. A single refusal here is ordinary.
-2. If it keeps happening, set a different [RPC](/en/glossary#rpc) address for that network in the network selector at the top of the page. That is the fix that works here.
+2. If it keeps happening, open **Your own RPC address** in the network selector at the top of the page and enter a different [RPC](/en/glossary#rpc) address for that network. That is the fix that works here.
 
 **Finish — Manage Gas Wallet Assets** works in this state. None of the three that discard the gas wallet does: an answer the site could not get never counts as a yes.
 
@@ -474,10 +474,10 @@ Read the middle sentence twice. This is a fact about the connection, not about y
 Try these, in order:
 
 1. press **Check again**;
-2. select a different [RPC](/en/glossary#rpc) — switching starts a fresh check by itself, and **Check again** repeats it;
+2. open the list of networks in the header, then **Your own RPC address** under it, and enter a different [RPC](/en/glossary#rpc) address for the same network — switching starts a fresh check by itself, and **Check again** repeats it;
 3. look the tx hash up in an [explorer](/en/glossary#explorer), which answers the same question without the site.
 
-The network selector is not on that list, and it used to be. A transaction sent on another network now gets [its own answer](#sent-on-a-different-network) instead of this one, so if you are reading this sentence, the selector is not what went wrong.
+Switching to another network is not on that list, and it used to be. A transaction sent on another network now gets [its own answer](#sent-on-a-different-network) instead of this one, so if you are reading this sentence, the selector is not what went wrong.
 
 This sentence is now only about the network in the other direction as well. It used to be shown when the site could not read back its own list of what this rescue has sent — an obstacle inside this browser, where checking your internet connection was never going to help. That case has [its own answer](#the-page-could-not-read-back-what-this-rescue-has-sent) above, so reading this sentence means a lookup really was made and the network did not answer it.
 
