@@ -71,7 +71,7 @@ It is best to create a new wallet for the safe address first and send rescued as
 
 A successful simulation reduces risk, but it is not a full guarantee. Network state can change between simulation and sending.
 
-If the check ran and answered that the transaction will fail, a normal user should not press **Continue Anyway**. That override is only for someone who understands the failure reason and accepts the gas risk. A check that never finished is a different card with a different answer — it establishes nothing, so there is no measured risk to override, and **Check Again** is the first thing to press rather than the last; see [If Simulation Fails](/en/simulation-funding-sending#if-simulation-fails).
+If the check ran and answered that the transaction will fail, a normal user should not press **Continue Anyway**. That override is only for someone who understands the failure reason and accepts the gas risk. A check that never finished is a different card with a different answer — it establishes nothing, so there is no measured risk to override, and **Run the Check Again** is the first thing to press rather than the last; see [If Simulation Fails](/en/simulation-funding-sending#if-simulation-fails).
 
 ## Do Not Use the Site Blindly
 

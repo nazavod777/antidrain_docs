@@ -108,7 +108,7 @@ Every sentence, and what to do about it, is in [When the Rescue Cannot Be Prepar
 
 ## Simulation Failed
 
-**First, read the first line of the card.** If it says *The check did not finish, so nothing is known about this transaction yet.* — the simulation did not fail, it never ran, and nothing in this section applies to it. Press **Check Again**, and read [When the Check Did Not Finish](/en/simulation-funding-sending#when-the-check-did-not-finish). Everything below is about the other card, the one that reads *This transaction will likely fail on-chain.*
+**First, read the first line of the card.** If it says *The check did not finish, so nothing is known about this transaction yet.* — the simulation did not fail, it never ran, and nothing in this section applies to it. Press **Run the Check Again**, and read [When the Check Did Not Finish](/en/simulation-funding-sending#when-the-check-did-not-finish). Everything below is about the other card, the one that reads *This transaction will likely fail on-chain.*
 
 ::: danger Do Not Send
 

@@ -109,13 +109,13 @@ The check did not run to an answer. The site could not reach the network it chec
 - *The network did not answer the check.* Nothing came back at all. The connection is the thing to work on, and the rest of this section is about doing that.
 - *The check did not come back with a usable answer.* Something did come back, and it could not be used. A different connection does not mend this one, and what is wrong may well be in the transaction — so the sentence asks you to review the transaction **and** to check again afterwards. What goes into the transaction is what you entered on **What to rescue**, **Where to send** and **Gas wallet**. Advanced mode shows what actually came back.
 - *There was no transaction to check: this plan produced none.* This is the one case where checking again cannot help, because there was never anything to run. The sentence sends you back to **What to rescue**: look at what is selected there.
-- *The check could not be completed.* Nothing beyond that is known. Press **Check Again**, and advanced mode shows the technical details.
+- *The check could not be completed.* Nothing beyond that is known. Press **Run the Check Again**, and advanced mode shows the technical details.
 
-**Press Check Again first**, unless the sentence says there was no transaction to check. The button sits inside the simulation card, under its text. It costs nothing, sends nothing to the blockchain, spends no gas, and runs exactly the check that did not finish. A check that did not get through once very often does on the next try, so this is the first move rather than the last resort. While it runs, the card disappears and the **Run Simulation** button above shows that a check is in progress; the answer comes back in the same place. (The send step, described much further down this page, has a **Check again** of its own. That is a different button asking a different question — about a transaction that has already gone out.)
+**Press Run the Check Again first**, unless the sentence says there was no transaction to check. The button sits inside the simulation card, under its text. It costs nothing, sends nothing to the blockchain, spends no gas, and runs exactly the check that did not finish. A check that did not get through once very often does on the next try, so this is the first move rather than the last resort. While it runs, the card disappears and the **Run Simulation** button above shows that a check is in progress; the answer comes back in the same place. (The send step, described much further down this page, has a **Check again** button; it asks about a transaction that has already gone out.)
 
-If there is no **Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
+If there is no **Run the Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
 
-If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Check Again** may help; if it keeps failing, check your connection, then open **Your own RPC address** in the network selector in the header and try another [RPC](/en/glossary#rpc) address for this network. A simulation that could not finish is not evidence that the transaction itself will fail.
+If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Run the Check Again** may help; if it keeps failing, check your connection, then open **Your own RPC address** in the network selector in the header and try another [RPC](/en/glossary#rpc) address for this network. A simulation that could not finish is not evidence that the transaction itself will fail.
 
 ::: tip An Open Question, Not a Verdict
 
@@ -127,13 +127,13 @@ This card is not the other one worded gently. Nobody ran your transaction, so no
 
 Read the tick box before you tick it: *I understand nobody checked this transaction, and I am going on without knowing whether it will work.* That is the whole of what you are agreeing to — not that the transaction is bad, only that nobody established anything either way. Until it is ticked, **Continue Without the Check** stays disabled and says why: *Confirm you are going on without a finished check.*
 
-If the transaction then does fail on-chain, what it costs you is the gas it spent getting there, and the time. That is the case for pressing **Check Again** a few times and trying another RPC first: the check is the cheap place to find a problem, and sending is the expensive one. It is also the case for the button existing at all — when your own connection will not answer, there is no second one to switch to, and a rescue abandoned half-way costs more than a failed transaction does.
+If the transaction then does fail on-chain, what it costs you is the gas it spent getting there, and the time. That is the case for pressing **Run the Check Again** a few times and trying another RPC first: the check is the cheap place to find a problem, and sending is the expensive one. It is also the case for the button existing at all — when your own connection will not answer, there is no second one to switch to, and a rescue abandoned half-way costs more than a failed transaction does.
 
 ### When the Check Says the Transaction Will Fail
 
 Here the check finished, and the answer is the bad one. Your transaction really was run as a trial, and the trial did not succeed: the contract reverted it, or the trial run came back failed. So *This transaction will likely fail on-chain.* is a measurement rather than a guess, and that is what earns the warning.
 
-**There is no Check Again button on this card, and that is deliberate.** Running the same check a second time asks the same question of the same network and gets the same answer back. What changes the answer is changing something about the transaction, and that is what the list below is for.
+**There is no Run the Check Again button on this card, and that is deliberate.** Running the same check a second time asks the same question of the same network and gets the same answer back. What changes the answer is changing something about the transaction, and that is what the list below is for.
 
 ::: danger Do Not Send
 

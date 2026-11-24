@@ -104,7 +104,7 @@ The gas wallet should not be your main wallet. It is better to create a new one 
 
 The fifth step is **Check**. When you open it, the site prepares the rescue by itself — there is no build button. Then press **Run Simulation**: the transaction is tried out before broadcast.
 
-Read the first line of the result before anything else. If it says the check did not finish, nothing was established either way: press **Check Again** rather than changing the transaction. If it says the transaction will likely fail, that is a real answer — do not send until you understand the reason.
+Read the first line of the result before anything else. If it says the check did not finish, nothing was established either way: press **Run the Check Again** rather than changing the transaction. If it says the transaction will likely fail, that is a real answer — do not send until you understand the reason.
 
 A successful simulation does not guarantee recovery, but a failure the check actually measured almost always means you should stop and investigate. Both results, and what to press for each, are in [If Simulation Fails](/en/simulation-funding-sending#if-simulation-fails).
 
