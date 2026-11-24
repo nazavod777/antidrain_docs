@@ -39,7 +39,7 @@ Because for a while — from a few seconds to about half an hour, depending on t
 
 ## The transaction has been sent and is not in a block. What can I do?
 
-Press **Check again** in the line under the send buttons first. It costs nothing, it asks the network afresh, and a transaction that has simply arrived ends the question on its own. If that same line also says the place in the queue your transaction was signed for is still free for it, there is a second button beside it — **Replace with a higher gas price** — which rebuilds the rescue for that same place in the queue and outbids what is waiting there.
+Press **Check again** first — it sits in the line above the buttons at the bottom of the **Send** screen. It costs nothing, it asks the network afresh, and a transaction that has simply arrived ends the question on its own. If that same line also says the place in the queue your transaction was signed for is still free for it, there is a second button beside it — **Replace with a higher gas price** — which rebuilds the rescue for that same place in the queue and outbids what is waiting there.
 
 Do not send the rescue a second time yourself. A second transaction from the gas wallet takes the *next* place in the queue and waits behind the first, so you would pay for both and arrive no sooner. The full answer, including what to do when a network turns a replacement down, is [Sent, Not in a Block Yet, and Replaceable](/en/simulation-funding-sending#sent-not-in-a-block-yet-and-replaceable).
 

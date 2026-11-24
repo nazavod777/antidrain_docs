@@ -75,7 +75,9 @@
 }
 
 /* Ordered lists carry rescue steps, so the number needs to read as a step
-   marker rather than punctuation. Mirrors the site's .step-nav__num. */
+   marker rather than punctuation. The plate is the docs' own: the site's
+   step rail (.step-nav__num) no longer draws one — its number is plain
+   tabular text under a rule — so there is nothing left to mirror. */
 .vp-doc ol {
   counter-reset: step;
   list-style: none;

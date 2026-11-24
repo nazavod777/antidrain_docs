@@ -65,7 +65,7 @@ A trial run of the transaction without sending it: the site shows what would hap
 
 ### Transaction plan
 
-The assembled set of data to be sent, prepared on the **Check** step. It is valid for five minutes: gas prices and balances go stale in that time, so an expired plan has to be prepared again.
+The assembled set of data to be sent, prepared on the **Check** step. It is valid for at most five minutes from when it is prepared: gas prices and balances go stale in that time, so an expired plan has to be prepared again. A **Transfer by signature (Permit)** plan can run out sooner, because it cannot outlast the Permit signatures it carries: it stops being sendable shortly before the earliest of them expires. The steps after **Check** count down the exact time left.
 
 ### Broadcast
 

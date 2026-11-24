@@ -92,7 +92,7 @@ You can:
 - Create a new gas wallet with **Generate Wallet**
 - Import one you already have with **Import Wallet**
 
-![The Gas Wallet panel before a wallet exists: the Mnemonic, Private Key and Address fields show dashes, and below them sit Generate Wallet, Import Wallet, Export Backup and Erase gas wallet.](/screenshots/en/11-gas-wallet-empty.webp)
+![The Gas Wallet panel before a wallet exists: the Mnemonic, Private Key and Address fields show dashes, and below them sit Generate Wallet, Import Wallet and Export Backup, then Erase gas wallet in a row of its own. Export Backup and Erase gas wallet are greyed out, each with its reason written under it: "Generate or import a wallet first" and "Nothing to erase yet: this browser is holding no gas wallet. Generate or import one first."](/screenshots/en/11-gas-wallet-empty.webp)
 
 After creating it, press **Export Backup** and save the file. Without a backup, you may lose access to the gas wallet. Then tick *I saved the backup file and can restore the wallet from it*: until it is ticked, the next step stays locked.
 

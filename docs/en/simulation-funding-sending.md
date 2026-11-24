@@ -66,10 +66,18 @@ With the header toggle on **Advanced**, this step also shows the gas price field
 
 Sometimes **Check** opens on a plan prepared earlier that the site will no longer send, and says so above it: *This plan can no longer be sent: it was prepared before an update, or from entries that have changed since. Prepare it again from what you entered now, or start over.* You can still look at it and simulate it, but nothing will be sent from it.
 
-- **Prepare again** discards that plan and prepares a new one from what you entered now. Your entries and the gas wallet stay; simulate the new plan as usual.
-- **Start over** discards the plan and everything you entered about the compromised wallets, what to rescue and where to send it. It asks first, in a window titled **Start the rescue over?**: the compromised wallets' keys you pasted are removed from this tab, so you will paste them again on step 1, and the gas wallet and its backup stay. **Keep this plan** closes the window and changes nothing.
+The site sends a plan only when it can prove which entries the plan was prepared from, and that those are the entries you have now. It keeps a plan it cannot prove on screen, read-only, in three cases:
 
-On the top-up and send screens, the same plan carries a box titled **This Plan Can No Longer Be Sent**. Its **Prepare again** button takes you back to **Check**, where the plan is prepared again.
+- **It was prepared by an earlier version of the site**, from before plans recorded what they were prepared from. Nothing says what this plan is for, so it is not sent.
+- **You changed an entry on an earlier step after this plan had been sent from this tab** — fully, partly, or in a send a reload interrupted. The plan stays so that what was sent, and how it ended, can still be followed, but it is not sent again.
+- **You changed an entry, and this browser will not let the site read its record of whether this plan was sent.** The site cannot tell whether a send of it is on its way, so it keeps the plan rather than throw away something that may have gone out. Before you prepare it again, look up the gas wallet in an explorer, as [described below](#how-to-look-up-the-gas-wallet-in-an-explorer), to see whether anything was sent from it for this rescue.
+
+A changed entry on its own does not do this. If the plan was never sent, the site simply discards it, and **Check** prepares a new one from what you entered now — see [How the Rescue Is Prepared](#how-the-rescue-is-prepared).
+
+- **Prepare again** discards that plan and prepares a new one from what you entered now. Your entries and the gas wallet stay; simulate the new plan as usual.
+- **Start over** discards the plan and everything you entered about the compromised wallets, what to rescue and where to send it. It asks first, in a window titled **Start the rescue over?**: the compromised wallets' keys you pasted are removed from this tab, so you will paste them again on step 1, and the gas wallet and its backup stay. **Keep this plan** closes the window and changes nothing. If this browser does not let the erase finish, a box says so — see [What Start Over and Finish Erase](#what-start-over-and-finish-erase).
+
+On the top-up and send screens, the same plan carries a box titled **This Plan Can No Longer Be Sent**. Its **Prepare again** button takes you back to **Check**, where the plan is prepared again. A plan that was already sent from this tab gets no box there: the **Send** screen keeps showing that send and how it ended, as before.
 
 ### When Permit Signatures Are Expiring
 
@@ -113,7 +121,7 @@ The check did not run to an answer. The site could not reach the network it chec
 
 **Press Run the Check Again first**, unless the sentence says there was no transaction to check. The button sits inside the simulation card, under its text. It costs nothing, sends nothing to the blockchain, spends no gas, and runs exactly the check that did not finish. A check that did not get through once very often does on the next try, so this is the first move rather than the last resort. While it runs, the card disappears and the **Run Simulation** button above shows that a check is in progress; the answer comes back in the same place. (The send step, described much further down this page, has a **Check again** button; it asks about a transaction that has already gone out.)
 
-If there is no **Run the Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. Read what that button says is missing, put it right, and run the check from there.
+If there is no **Run the Check Again** button in the card at all, it is because **Run Simulation** above is blocked for some reason — the retry is the same check, so it is never offered where that button cannot run. The reason is already on screen: in a line right under that button, or — when the step already says it in a note of its own, such as *Your rescue is not prepared yet. This step prepares it from the steps before it.* — in that note. Put right what it names, and run the check from there.
 
 If the same card still says the network did not answer, the site may already have tried other permitted simulation connections. **Run the Check Again** may help; if it keeps failing, check your connection, then open **Your own RPC address** in the network selector in the header and try another [RPC](/en/glossary#rpc) address for this network. A simulation that could not finish is not evidence that the transaction itself will fail.
 
@@ -196,6 +204,15 @@ Before pressing **Send Transaction**, check:
 
 After sending, wait for the tx hash and final status. If the page is reloaded before that, read [After a Reload in the Middle of a Send](#after-a-reload-in-the-middle-of-a-send).
 
+While the rescue goes out, the button reads **Sending…**. Once the send ends — whether it went through or failed — **Send Transaction** goes away, and two buttons take its place: **Retry — Back to Check** and **Finish — Manage Gas Wallet Assets**. Usually only one of them can be pressed, and a line under the pair says why the other cannot:
+
+- after a send that went through: *Retry is not needed: the transaction is confirmed*;
+- after a send that failed: *Finishing needs a confirmed transaction, and this one is not. To try again, press “Retry — Back to Check”*.
+
+If the keyboard focus was still on **Send Transaction** when the send ended — for example, you pressed it with **Enter** — the focus moves to the heading of the result card that appears above, so the next **Tab** carries on from the result instead of jumping back to the top of the page.
+
+Holding a key down does not send twice. A held **Enter** or **Space** presses **Send Transaction** once, not once for every repeat of the key — and a key you began pressing while the button was still greyed out does nothing, even if the button turns on while you are holding it.
+
 Once the transaction is confirmed, the send controls also offer **Erase gas wallet**, which retires the gas wallet and reloads the page — see [How to Erase the Gas Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described below.
 
 Before **Send Transaction** turns on, the site reads what this tab recorded about earlier sends of this rescue, so that it never sends the same rescue twice. While it reads, the line under the button says *Checking whether this rescue was already sent from this tab*. That usually takes a moment. Two boxes can keep the button greyed out for longer, and each says why: the two sections below explain them.
@@ -244,7 +261,7 @@ That does not mean the send failed. The RPC took the transaction, so the site tr
 
 While the site is watching:
 
-- **Wait, and do not send again.** The send button reads **Sending…** and **Retry — Back to Check** is greyed out. Either number may still turn out to be your transaction, and the site is still finding out which.
+- **Wait, and do not send again.** The send button reads **Sending…**, and **Retry — Back to Check** is not on screen yet: it appears only once the send has ended. Either number may still turn out to be your transaction, and the site is still finding out which.
 - **The RPC's number counts only once the network shows it is this very transaction** — sent from the same wallet, at the same place in its queue, with the same contents. If the network shows that the number belongs to some other transaction, the site stops watching it for the rest of this send, and in simple mode the log says: *The other hash the RPC gave belongs to a different transaction, so it is ignored. Only this transaction's own hash is being watched now.* That is not the last word on it: after the send, whenever the site needs the RPC's number — that is, while this transaction's own number has not been found in a block — it asks about it afresh, and still counts it if the network then shows it is this very transaction.
 
 If the transaction gets into a block under its own number, or under the RPC's number once the network has shown that number is this very transaction, the send ends the way any other send does. A check after the send that has to rely on the RPC's number asks about it afresh in the same way: it counts at that check only if, at that check, the network shows it is this transaction.
@@ -256,10 +273,10 @@ What to do then:
 1. Copy each number with the button beside it — the second button is **Copy the hash the RPC answered with** — and look both up in an [explorer](/en/glossary#explorer) for this network.
 2. If the explorer shows a transaction under **TX Hash**, that transaction is yours: this number follows from what was signed, so no other transaction can have it.
 3. Do not decide by eye that a transaction under the RPC's number is yours. An explorer can only rule it out: if it also shows a transaction under **TX Hash** and the two differ in the sender (From), the place in the queue (Nonce), the recipient (To), the amount or the data, the RPC's number belongs to someone else's transaction and tells you nothing about yours. If all of those match, that is still not proof — the site also compares the signature, which these fields do not show. Leave that verdict to the site, which checks the number itself after the send (see [After Sending: Is the Transaction Permanent?](#after-sending-is-the-transaction-permanent)), and meanwhile check the balance of the safe address.
-4. One transaction in a block is not always the whole rescue. A rescue can be made of several transactions, and the site sends the next one only after the one before it is confirmed — so if this card is about one step of several, the steps after it were not sent. The transaction log on the **Send** screen shows how far the send itself saw it get. In simple mode it prints *Transaction executed — included in a block.* for a transaction only when the site saw it succeed in a block while it was still sending. A transaction that reached a block after the wait ran out gets no such line, even if a later check confirms it, and neither does one that got into a block but failed there. With the header toggle on **Advanced** every line carries which transaction of how many it is, such as `tx=1/2`. Do not send again yet: check the balance of the safe address. The line under the send buttons names a step only when it shows an answer that needs something from you (see [Which Step of the Plan the Answer Is About](#which-step-of-the-plan-the-answer-is-about)); while the site waits for a block to become permanent, and once it is, that line is empty.
-5. If the explorer shows neither number, the transaction may still be waiting in the queue. Read the line under the send buttons: the site checks the network again on its own and says which case this is — see [Sent, but Not in a Block Yet](#sent-but-not-in-a-block-yet).
+4. One transaction in a block is not always the whole rescue. A rescue can be made of several transactions, and the site sends the next one only after the one before it is confirmed — so if this card is about one step of several, the steps after it were not sent. The transaction log on the **Send** screen shows how far the send itself saw it get. In simple mode it prints *Transaction executed — included in a block.* for a transaction only when the site saw it succeed in a block while it was still sending. A transaction that reached a block after the wait ran out gets no such line, even if a later check confirms it, and neither does one that got into a block but failed there. With the header toggle on **Advanced** every line carries which transaction of how many it is, such as `tx=1/2`. Do not send again yet: check the balance of the safe address. The line above the buttons names a step only when it shows an answer that needs something from you (see [Which Step of the Plan the Answer Is About](#which-step-of-the-plan-the-answer-is-about)); while the site waits for a block to become permanent, and once it is, that line is empty.
+5. If the explorer shows neither number, the transaction may still be waiting in the queue. Read the line above the buttons: the site checks the network again on its own and says which case this is — see [Sent, but Not in a Block Yet](#sent-but-not-in-a-block-yet).
 
-**Retry — Back to Check** works again once the card appears. Pressing it sends nothing: it takes you back to the **Check** step, where the rescue is prepared again, and nothing goes to the network until you go on from there and press **Send Transaction** on the **Send** screen. The site picks the new plan's place in the queue (its [nonce](/en/glossary#nonce)) as the lowest of two: the next place the network reports, and any place an earlier attempt saved in this browser was sent at and that is not used up yet. So while your first attempt is still waiting and the site has its record, the new plan normally takes that same place. Then it is a replacement, not a second rescue: at most one of the two can get into a block, and the replacement has to pay a higher gas price to be accepted — see [Sent, Not in a Block Yet, and Replaceable](#sent-not-in-a-block-yet-and-replaceable). If the two end up at different places — for example because the first attempt has already got into a block the site has not seen yet, or because the site has no record of it — they are two separate transactions: both can get into a block, and each one pays for gas. So do not press it before you have checked both numbers in the explorer and read that line.
+**Retry — Back to Check** appears together with the card. Pressing it sends nothing: it takes you back to the **Check** step, where the rescue is prepared again, and nothing goes to the network until you go on from there and press **Send Transaction** on the **Send** screen. The site picks the new plan's place in the queue (its [nonce](/en/glossary#nonce)) as the lowest of two: the next place the network reports, and any place an earlier attempt saved in this browser was sent at and that is not used up yet. So while your first attempt is still waiting and the site has its record, the new plan normally takes that same place. Then it is a replacement, not a second rescue: at most one of the two can get into a block, and the replacement has to pay a higher gas price to be accepted — see [Sent, Not in a Block Yet, and Replaceable](#sent-not-in-a-block-yet-and-replaceable). If the two end up at different places — for example because the first attempt has already got into a block the site has not seen yet, or because the site has no record of it — they are two separate transactions: both can get into a block, and each one pays for gas. So do not press it before you have checked both numbers in the explorer and read that line.
 
 If the site found that the RPC's number belongs to another transaction, the card shows only **TX Hash**, and its text says why: *The transaction was sent. The RPC answered with a hash that belongs to a different transaction, so that hash was ignored. This transaction's own hash has not been confirmed yet and may still be mined: look it up in a block explorer before sending again.* Look up that one number the same way.
 
@@ -267,7 +284,7 @@ If the site found that the RPC's number belongs to another transaction, the card
 
 A confirmed transaction is not automatically a finished rescue. For a short while a network can still reshuffle its most recent blocks, and a transaction whose block gets reshuffled away stops having happened at all.
 
-So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. An answer that needs something from you appears in a line below the buttons; the ordinary wait for the block to become permanent does not, and the text above **Erase keys from this browser** says where that wait stands instead. The answer decides whether four things are allowed: **Finish — Manage Gas Wallet Assets**, replacing the gas wallet, erasing it, and erasing the whole rescue session from this browser.
+So the moment the send step finishes — whether it succeeded or failed — the site asks the network whether your transaction's block is still part of the chain. An answer that needs something from you appears in a line just above **Retry — Back to Check** and **Finish — Manage Gas Wallet Assets**, which this page calls *the line above the buttons*; the ordinary wait for the block to become permanent does not, and the text above **Erase keys from this browser** says where that wait stands instead. The answer decides whether four things are allowed: **Finish — Manage Gas Wallet Assets**, replacing the gas wallet, erasing it, and erasing the whole rescue session from this browser.
 
 The last three are the ones that leave the gas wallet's private key unrecoverable, so this page speaks of them together — **the three that discard the gas wallet**. Replacing counts because **Generate Wallet** and **Import Wallet** write the new gas wallet over the stored one; see [How to Replace the Gas Wallet](/en/donor-wallet#how-to-replace-the-donor-wallet).
 
@@ -286,7 +303,7 @@ That is the ordinary shape of it, and the answers below take it as read. One of 
 
 Two of them are the exception, and they are the only two: [The Network Reorganised and the Rescue Did Not Happen](#the-network-reorganised-and-the-rescue-did-not-happen) and [The Network Included the Transaction Again and Something Else Came of It](#the-network-included-the-transaction-again-and-something-else-came-of-it). Those two refute what the send step recorded, so there the line does more than hold a button back: after a send that reported success, **Finish — Manage Gas Wallet Assets** is blocked and **Retry — Back to Check** is offered anyway. No other answer overrules the send step like that — the rest can only take something away.
 
-One more thing about the buttons themselves: **a button the page has held back tells you why.** Put the mouse on it, tap it, or move to it with the **Tab** key — a held-back button still takes its turn in the tab order, and tapping one opens its reason instead of doing nothing — and the reason appears beside it. **Esc** closes the reason again, and so does moving on to anything else. The answers below quote those reasons without repeating how to reach them.
+One more thing about the buttons themselves: **a button the page has held back says why, in plain sight.** The reason is a line of text right under the button, or under the pair it sits in — there is nothing to hover over or tap to make it appear. Where the step already says the reason in a note of its own, the button does not say it a second time; that note is its reason. A held-back button still takes its turn when you move through the page with the **Tab** key, and a screen reader reads its reason together with it; pressing it does nothing. The answers below quote those reasons as they appear.
 
 Every answer the check can give has a section of its own below. Two things are worth knowing before you read them: an empty line means nothing is needed from you — the transaction is permanent or on its way there, and the text above **Erase keys from this browser** says which — and exactly one answer comes with a button that changes something.
 
@@ -304,7 +321,7 @@ The line is empty in two of the answers, and both are good news: the transaction
 
 ### Not Yet Permanent — Nothing to Do but Wait {#not-yet-permanent-wait-and-check-again}
 
-The line under the buttons stays empty. The text above **Erase keys from this browser** ends *…and erasing them waits until the network confirms the rescue is permanent.*
+The line above the buttons stays empty. The text above **Erase keys from this browser** ends *…and erasing them waits until the network confirms the rescue is permanent.*
 
 If you press one of the three that discard the gas wallet anyway, its dialog refuses and says why: *The transaction is on the blockchain but not yet permanent. For a while a network can still reshuffle its most recent blocks — anywhere from a few seconds to about half an hour, depending on the network — and until that settles the rescue could be undone. Wait, then check again.*
 
@@ -455,7 +472,7 @@ either, for the reason it does not in the state above: a transaction that is not
 not a proven one. If you met this sentence inside a confirmation dialog rather than in the line —
 erasing the gas wallet, erasing the session, or replacing the gas wallet — the button is not in the dialog.
 Close the dialog with its keep button, and both **Check again** and **Replace with a higher gas
-price** are waiting in the line under the send controls.
+price** are waiting in the line above the buttons on the **Send** screen.
 
 ### Sent on a Different Network
 
@@ -711,6 +728,30 @@ did not cover — keep them somewhere of your own before you press **Erase and r
 
 :::
 
+## What Start Over and Finish Erase
+
+Two more buttons end a rescue in this browser: **Start over**, which **Check** offers for a plan it will no longer send (see [When the Plan Can No Longer Be Sent](#when-the-plan-can-no-longer-be-sent)), and **Finish — Manage Gas Wallet Assets**, at the end of a send. Both erase the compromised wallets' keys you pasted, what you chose to rescue and where to send it. Both keep the gas wallet and its backup, so after **Finish — Manage Gas Wallet Assets** you can still withdraw what is left on the gas wallet.
+
+Usually that is all there is to it. Sometimes a box over the step you land on says how the erase went:
+
+- **Erasing the Keys Waits for the Send to End** — a send of this rescue had not ended yet, so the erase waits for it and then happens by itself, even if you leave the Workspace meanwhile. Until then the earlier steps cannot be changed, and the box warns: *Until then, do not reload the page or leave the site in this tab: the erase would be cancelled, and the keys would stay stored.*
+- **The Keys Were Erased** — the send it waited for has ended, and the erase is done. **Dismiss** hides the box.
+- **The Compromised Wallets' Keys Were Not Erased** — the erase did not happen. The next section is about this box.
+- **The Keys Were Not Erased: the Rescue Changed** — the erase waited for a send, and by the time it could run, the rescue stored here was no longer the one you had confirmed erasing, so it was cancelled rather than take something you had not confirmed. The keys are still stored. **Try again** erases what is there now, as in the next section.
+
+### The Compromised Wallets' Keys Were Not Erased
+
+The box reads: *This browser did not let the erase finish. The keys you pasted, what you chose to rescue and where to send it are still stored here, and a reload brings them back. Nothing on the blockchain is affected.*
+
+The screen moved on as if the erase had happened, but this browser would not let the site change what it had stored, so the keys are still in it. Nothing about your rescue has changed: what was sent stays sent, and the gas wallet is where it was. What is at stake is only who else can read this browser's storage — which matters most on a computer that is not yours.
+
+What to do:
+
+1. Press **Try again**. As the box says: *“Try again” erases them, together with anything entered since. The gas wallet and its backup stay.* So if you have already started typing a new rescue, that goes too.
+2. If the box comes back, this browser is still refusing. Close the tab, then clear this site's data in your browser settings. That removes the gas wallet as well, so first make sure you have its backup.
+
+The same title can also greet you after a reload, with a different sentence under it: *You asked to erase them, and the erase did not finish before this page was loaded again. The keys you pasted, what you chose to rescue and where to send it are still stored here. Nothing on the blockchain is affected.* Here you choose: *“Erase now” erases them, together with anything entered since. “Keep them” leaves them stored and hides this notice. The gas wallet and its backup stay either way.* On a computer that is not yours, press **Erase now**. **Keep them** is for when you still need those keys here — for example, to run another rescue for the same wallets.
+
 ## Sharing the Rescue
 
 After a send that went through, the site can make a picture of what the rescue saved, for you to post. It is optional and changes nothing about the rescue. The site calls it a share card, and it is not the success card described above.
@@ -738,7 +779,7 @@ Save the error and tx hash if there is one.
 
 Check whether the transaction was actually broadcast. Sometimes a UI error does not mean nothing happened on-chain.
 
-The message under the send controls says what happened to this step and what to do next, in that order. Several of them ask you first to open the gas wallet address or the transaction hash in an explorer: the transaction may still have reached the network, and sending again before you know would spend gas a second time.
+The message on the card titled **Transaction Failed**, above the buttons, says what happened to this step and what to do next, in that order. Several of these messages ask you first to open the gas wallet address or the transaction hash in an explorer: the transaction may still have reached the network, and sending again before you know would spend gas a second time.
 
 Then press **Retry — Back to Check**. It takes you back to **Check**, where the plan is prepared again from what you entered; simulate it, approve it with **Proceed to Fund Gas Wallet**, and top up and send as before. When the message is about Permit signatures, the permits are signed again there as well. Two messages ask for one more thing — an approval in the batch addressed to a wallet, and a token transfer that also sends native currency: after **Retry — Back to Check**, change that entry on **What to rescue**.
 
