@@ -38,7 +38,9 @@ Check:
 - Balances finished loading
 - Check: the rescue is prepared and the simulation passed
 
-If there is a tooltip or disabled-button message, read it. It usually tells you exactly what is missing. A step in the row of numbered steps across the top that you cannot open yet says *Complete the previous step first*; the **Check** step also stays closed until the gas wallet backup is saved and confirmed, and says so. While a rescue is going out, the fields on the earlier steps are locked and say *A rescue is being sent*.
+If there is a tooltip or disabled-button message, read it. It usually tells you exactly what is missing. A step in the row of numbered steps across the top that you cannot open yet says *Complete the previous step first*; the **Check** step also stays closed until the gas wallet backup is saved and confirmed, and says so. While a rescue is going out, the fields on the earlier steps are locked and say *A rescue is being sent*. After a reload in the middle of a send they stay locked until the network shows how that send ended, and at most 10 minutes after the reload.
+
+**Send Transaction** can also stay greyed out with a box above the send buttons that says why: the page was reloaded in the middle of a send, or this browser will not let the site read whether the rescue was already sent. Re-entering data does not help with either. Read [After a Reload in the Middle of a Send](/en/simulation-funding-sending#after-a-reload-in-the-middle-of-a-send) or [When the Site Cannot Read Whether This Rescue Was Already Sent](/en/simulation-funding-sending#when-the-site-cannot-read-whether-this-rescue-was-already-sent).
 
 Two cases after a successful send are not on the list above and no amount of re-entering data will fix them: **Finish — Manage Gas Wallet Assets** is greyed out when the network has reorganised your transaction away, and when the network has included the transaction again and something else came of it. **Erase gas wallet** is different again — it is not greyed out at all, but confirming it can refuse, and **Generate Wallet** and **Import Wallet** refuse the same way once a rescue has been sent from this tab. All of them are [Confirmed but Not Permanent](#confirmed-but-not-permanent).
 
@@ -190,6 +192,8 @@ Two things are possible:
 - The transaction reverted or was rejected by the network
 
 Do not send again until you understand what happened to the first tx hash. If the network rejected it, **Retry — Back to Check** takes you back to **Check**, where the plan is prepared again — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
+
+If the card reads *Page reload interrupted the in-flight send. Review the saved log and use Retry to return to Check.*, the page was reloaded during the send and lost track of it. The card does not mean the rescue failed, and the send may still land. The site itself keeps **Send Transaction** greyed out until the network shows how that send ended, and at most 10 minutes after the reload — see [After a Reload in the Middle of a Send](/en/simulation-funding-sending#after-a-reload-in-the-middle-of-a-send).
 
 One card looks like this and is not a failure: **Sent — Status Unconfirmed** with two hashes on it, **TX Hash** and **Hash the RPC answered with**. The RPC answered your send with a different number, and either one may still be your transaction. Look up both in an explorer before you do anything else — [When the RPC Answers With a Different Hash](/en/simulation-funding-sending#when-the-rpc-answers-with-a-different-hash) says what to do in each case.
 

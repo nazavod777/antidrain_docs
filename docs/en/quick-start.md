@@ -133,6 +133,8 @@ Before sending, check again:
 
 After sending, wait for the logs and result state.
 
+If **Send Transaction** stays greyed out and a box above the send buttons explains why — for example, after the page was reloaded in the middle of a send — do not hurry to send again. [Simulation, Funding, and Sending](/en/simulation-funding-sending#after-a-reload-in-the-middle-of-a-send) says when to wait and how to check the gas wallet in an explorer.
+
 Save the tx hash. If the UI closes or the RPC is delayed, the tx hash helps you check the real transaction state in an [explorer](/en/glossary#explorer).
 
 ## Next

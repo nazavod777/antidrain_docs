@@ -194,9 +194,47 @@ Before pressing **Send Transaction**, check:
 - Gas/funding summary
 - Simulation result
 
-After sending, wait for the tx hash and final status.
+After sending, wait for the tx hash and final status. If the page is reloaded before that, read [After a Reload in the Middle of a Send](#after-a-reload-in-the-middle-of-a-send).
 
 Once the transaction is confirmed, the send controls also offer **Erase gas wallet**, which retires the gas wallet and reloads the page — see [How to Erase the Gas Wallet](/en/donor-wallet#how-to-erase-the-donor-wallet). Erasing waits for the check described below.
+
+Before **Send Transaction** turns on, the site reads what this tab recorded about earlier sends of this rescue, so that it never sends the same rescue twice. While it reads, the line under the button says *Checking whether this rescue was already sent from this tab*. That usually takes a moment. Two boxes can keep the button greyed out for longer, and each says why: the two sections below explain them.
+
+### After a Reload in the Middle of a Send
+
+If the page was reloaded while the rescue was being sent, the site stopped following that send. The transaction may already be on its way to the network, so the site treats it as a send that may still land, and keeps a second one from competing with it:
+
+- The **Send** screen shows a card titled **Transaction Failed**: *Page reload interrupted the in-flight send. Review the saved log and use Retry to return to Check.* Despite the title, this does not say the rescue failed. It says the page lost track of it.
+- The fields on the earlier steps stay locked and say *A rescue is being sent*.
+- **Clear** in the transaction log is greyed out, and the line under it says: *The interrupted send may still reach the network, so its log stays: it shows what was sent. To send again, press “Retry — Back to Check”.* **Export** and **Copy** still work. Saving the log now is a good idea.
+- If you press **Retry — Back to Check** and come back to **Send** with the rescue prepared again, **Send Transaction** stays greyed out. A box above the send buttons says: *An earlier send from this tab may still be on its way: a reload stopped the page from following it, and the network has not yet shown how it ended.* Under that are the **Gas wallet** address with a copy button, and a tick box.
+
+**Usually the right thing is to wait.** It costs nothing. The site keeps asking the network, and **Send Transaction** turns on by itself as soon as the network shows how the earlier send ended — at the latest 10 minutes after the reload. The lock on the earlier steps and on **Clear** ends at the same moment.
+
+If the network shows the earlier send has ended while the card is still on screen, the card gives way to a note titled **Interrupted send settled**: *The network holds no waiting transaction of the send the reload interrupted: each was included in a block, or another transaction took its place. Whether the rescue went through cannot be seen from here — look up the gas wallet in a block explorer before sending again.* It means only that nothing is waiting any more. It does not say the rescue worked, and it does not say it failed. Look up the gas wallet as [described below](#how-to-look-up-the-gas-wallet-in-an-explorer), and check the balance of your safe address, before you send anything again.
+
+The tick box is for when you cannot wait — for example, the explorer shows the earlier transaction still waiting because its gas fee was too low, and you cannot afford to lose those minutes. It reads: *I looked up the gas wallet in a block explorer and am sending again, knowing the earlier send may still go through*. Ticking it turns **Send Transaction** on straight away; unticking it turns it off again. Do not tick it if the explorer already shows the earlier send in a block: there is nothing to send again, and the site will see it too.
+
+### When the Site Cannot Read Whether This Rescue Was Already Sent
+
+Sometimes this browser will not let the site read its own record of earlier sends. **Send Transaction** then stays greyed out, and a box above the send buttons says: *This browser will not let the site read whether this rescue was already sent from this tab.* This is about this browser, not about your wallets or the network. The box also shows the **Gas wallet** address with a copy button, a **Check again** button and a tick box.
+
+What to do:
+
+1. Press **Check again** in the box. It costs nothing: it only reads the record again, and the button reads **Checking…** while it does. If the read works, the box goes away.
+2. If the box stays, look up the gas wallet in an explorer, as [described below](#how-to-look-up-the-gas-wallet-in-an-explorer).
+3. If you see a transaction sent from the gas wallet for this rescue, do not send again. The rescue may already have gone through, and a second send would fail and hide that the first one worked. Check the balance of your safe address instead.
+4. Only if nothing was sent from it for this rescue, tick the box: *I looked up the gas wallet in a block explorer: nothing was sent from it for this rescue*. **Send Transaction** turns on.
+
+In both boxes the tick counts only for the rescue as it is prepared now. If you prepare it again, the box asks again.
+
+### How to Look Up the Gas Wallet in an Explorer
+
+1. Copy the address with the copy button beside **Gas wallet** in the box.
+2. Open the [explorer](/en/glossary#explorer) for the network your rescue is on, and paste the address into its search.
+3. Look at the newest transactions. The rescue is sent *from* the gas wallet, so look for one sent from this address after you topped it up, around the time you pressed **Send Transaction**.
+
+An explorer may not list a transaction that is still waiting for a block, or may list it separately as pending. So an empty list does not prove that nothing was sent a minute ago. If you are unsure, wait a few minutes and look again.
 
 ### When the RPC Answers With a Different Hash
 
