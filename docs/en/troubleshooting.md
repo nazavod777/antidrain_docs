@@ -137,9 +137,14 @@ If the token **explicitly** reports insufficient vested funds, the displayed bal
 
 ## The Plan Was Stopped Over Gas
 
-After **Proceed to Fund Gas Wallet**, **Check** can show an error card saying the final plan could not be prepared, with a sentence saying the rescue needs more gas than one transaction may use on this network, or that the network did not say how much one transaction may use. Nothing from the plan was sent. The fix is usually another [RPC](/en/glossary#rpc) address: open **Your own RPC address** in the network selector in the header, enter another address, then press **Run Simulation** and **Proceed to Fund Gas Wallet** again. Both sentences and what to do about each are in [When the Plan Is Stopped Over Gas](/en/simulation-funding-sending#when-the-plan-is-stopped-over-gas).
+After **Proceed to Fund Gas Wallet**, **Check** can show an error card saying the final plan could not be prepared, with a sentence giving one of two gas reasons. No transaction of the plan was broadcast and the attempt spent nothing.
 
-If a send ends with a message saying the network or the RPC address says one transaction may use less gas than the plan approved, this step was not signed or sent and its funds are still on the gas wallet. Change the RPC address the same way, then press **Retry — Back to Check** — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
+- **The rescue needs more gas than one transaction may use there.** Another [RPC](/en/glossary#rpc) address can help: open **Your own RPC address** in the network selector in the header and enter another address. That takes the rescue back to **What to rescue**; check what is selected there and go on through the steps to **Check**.
+- **The network did not say how much gas one transaction may use.** Press **Run Simulation** and **Proceed to Fund Gas Wallet** again on the same address first; change the address only if it stops the same way.
+
+Both reasons and what to do about each are in [When the Plan Is Stopped Over Gas](/en/simulation-funding-sending#when-the-plan-is-stopped-over-gas).
+
+If a send ends with a message saying the network or the RPC address allows one transaction less gas than the plan approved, this step was not signed or sent and its funds are still on the gas wallet. Either press **Retry — Back to Check** on the same address, or change the address, which takes the rescue back to **What to rescue** — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
 
 ## Transaction Plan Expired
 
