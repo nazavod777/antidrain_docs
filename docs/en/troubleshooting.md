@@ -135,6 +135,12 @@ A newer token transfer can return a written reason or an error code. Standard er
 
 If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer on **What to rescue** (**Transfer assets**), turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
 
+## The Plan Was Stopped Over Gas
+
+After **Proceed to Fund Gas Wallet**, **Check** can show *Final transaction planning failed. Review the details before continuing.* with a sentence saying the rescue needs more gas than one transaction may use on this network, or that the network did not say how much one transaction may use. Nothing from the plan was sent. The fix is usually another [RPC](/en/glossary#rpc) address: open **Your own RPC address** in the network selector in the header, enter another address, then press **Run Simulation** and **Proceed to Fund Gas Wallet** again. Both sentences and what to do about each are in [When the Plan Is Stopped Over Gas](/en/simulation-funding-sending#when-the-plan-is-stopped-over-gas).
+
+If a send ends with a message saying the network or the RPC address says one transaction may use less gas than the plan approved, this step was not signed or sent and its funds are still on the gas wallet. Change the RPC address the same way, then press **Retry — Back to Check** — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
+
 ## Transaction Plan Expired
 
 The transaction plan is valid only for a limited time. This prevents old gas and fee calculations from being used too late.

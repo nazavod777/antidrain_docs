@@ -29,6 +29,10 @@ To your safe address: a new wallet only you control. Every method delivers there
 
 After a successful simulation, on the last step, **Top up and send**. The site shows **Total to Fund** and **Remaining to Fund**. Before that, do not keep a large balance on the gas wallet.
 
+## Why is the amount to top up higher than usual?
+
+On some networks this rescue needs more gas than the site's usual estimate, so the site measured it on the network itself and used the larger figure. The top-up screen says so in a notice above the amount. Top up the amount shown: only the gas actually used is charged, and the rest stays on the gas wallet, where you can withdraw it afterwards. See [When the Amount Is Higher Than Usual](/en/simulation-funding-sending#when-the-amount-is-higher-than-usual).
+
 ## What should I do after a successful rescue?
 
 Check the safe address balance, save the tx hash, withdraw leftovers from the gas wallet, and stop using the compromised key. Erasing the gas wallet is the one step that waits: the text above **Erase keys from this browser** has to say the network has confirmed the rescue is permanent first. The site keeps checking that by itself for as long as the sending step is open; there is nothing to press.
