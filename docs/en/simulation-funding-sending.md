@@ -93,7 +93,7 @@ If simulation succeeds:
 2. Make sure the rescue looks as you expect.
 3. Press **Proceed to Fund Gas Wallet**.
 
-The top-up screen does not open at once. First the site prepares the final plan: it reads the current gas price from the network and asks the network how much gas this rescue needs there. Meanwhile the button reads **Preparing transaction plan…**. The plan's time limit starts only when that is done and the top-up screen opens, so the time the site spends reading does not count against you — see [Transaction plan](/en/glossary#transaction-plan).
+The top-up screen does not open at once. First the site prepares the final plan: it reads the current gas price from the network and asks the network how much gas this rescue needs there. Meanwhile the button says that the plan is being prepared. The plan's time limit starts only when that is done and the top-up screen opens, so the time the site spends reading does not count against you — see [Transaction plan](/en/glossary#transaction-plan).
 
 A rescue is sometimes sent as two transactions rather than one. The site calls those two the *steps* of the rescue, and a successful result does not always mean it measured both. When it did not, it says so underneath the result: *Both steps were not checked together. The first was estimated on its own; the second was calculated rather than measured, so the real cost can differ — and nothing measures it before sending either.*
 
@@ -101,17 +101,13 @@ That is a limit on the number, not a problem with the transaction. The cost of t
 
 ### When the Plan Is Stopped Over Gas
 
-After you press **Proceed to Fund Gas Wallet**, the site can still stop the plan. Then the top-up screen does not open, and **Check** shows a card reading *Final transaction planning failed. Review the details before continuing.* Two of the sentences under it are about gas. Both can appear only when this rescue needs more gas on this network than the site's usual estimate — see [When the Amount Is Higher Than Usual](#when-the-amount-is-higher-than-usual).
+After you press **Proceed to Fund Gas Wallet**, the site can still stop the plan. Then the top-up screen does not open, and **Check** shows an error card saying the final plan could not be prepared, with a sentence under it giving the reason. Two of those reasons are about gas. Both can appear only when this rescue needs more gas on this network than the site's usual estimate — see [When the Amount Is Higher Than Usual](#when-the-amount-is-higher-than-usual).
 
-- *The network measured this rescue, with the safety margin added, above the most gas one transaction may use there, so this plan cannot be sent. No transaction of this plan was sent. Try another RPC: open “Your own RPC address” in the header’s network selector and enter another address, then run the simulation again.*
+- **The rescue needs more gas than one transaction may use there.** The network measured the rescue, and with the safety margin added it came out above the limit this connection reports for one transaction, so the plan cannot be sent. That limit can be the network's own, or a lower one the [RPC](/en/glossary#rpc) sets for itself, so another RPC address can let the same plan through. Open **Your own RPC address** in the network selector in the header and enter another address for this network — [RPC Does Not Work](/en/troubleshooting#rpc-does-not-work) shows how. Then press **Run Simulation**, and **Proceed to Fund Gas Wallet** again.
 
-  In plain words: the rescue needs more gas than the limit this connection reports for one transaction. That limit can be the network's own, or a lower one the [RPC](/en/glossary#rpc) sets for itself, so another RPC address can let the same plan through. Open **Your own RPC address** in the network selector in the header and enter another address for this network — [RPC Does Not Work](/en/troubleshooting#rpc-does-not-work) shows how. Then press **Run Simulation**, and **Proceed to Fund Gas Wallet** again.
+- **The network did not say how much gas one transaction may use.** The rescue needs more gas than usual, and the site does not approve a larger amount it cannot check against the network's limit — and this time the network did not name one, so the plan was stopped. Press **Run Simulation**, then **Proceed to Fund Gas Wallet** again. If it stops the same way, change the RPC address as above.
 
-- *This rescue needs more gas than usual on this network, and the network did not say how much gas one transaction may use there, so the larger amount cannot be checked and the plan was stopped. No transaction of this plan was sent. Run the simulation again; if it stops the same way, open “Your own RPC address” in the header’s network selector and enter another address.*
-
-  In plain words: the site does not approve a larger amount it cannot check against the network's limit, and this time the network did not name one. Press **Run Simulation**, then **Proceed to Fund Gas Wallet** again. If the same sentence comes back, change the RPC address as above.
-
-Either way, nothing from this plan went to the network, and whatever is already on the gas wallet stays there.
+Either way, the card says that no transaction of this plan was sent: nothing from it went to the network, and whatever is already on the gas wallet stays there.
 
 ## If Simulation Fails
 
@@ -206,17 +202,11 @@ Read that percentage as the most that transfer will be charged. Less can be coll
 
 ### When the Amount Is Higher Than Usual
 
-Before the amount is shown, the site asks the network how much gas this rescue needs and compares the answer with its usual estimate. Usually the estimate is enough, and nothing changes. On some networks the rescue needs more — for example, after the network has started charging more for some operations — and then the measured, larger figure goes into the amount. The panel says so above the figures:
-
-*This network currently needs more gas than usual to run this rescue, so the gas in the amount below was measured on the network itself, and the amount is higher than the usual estimate. Only the gas actually used is charged; the rest stays in your gas wallet, and you can withdraw it afterwards.*
+Before the amount is shown, the site asks the network how much gas this rescue needs and compares the answer with its usual estimate. Usually the estimate is enough, and nothing changes. On some networks the rescue needs more — for example, after the network has started charging more for some operations — and then the measured, larger figure goes into the amount. The panel says so in a notice above the figures: the network needs more gas than usual for this rescue right now, so the gas in the amount was measured on the network itself and the amount is higher than the usual estimate.
 
 That is expected, not a sign that something is wrong. Every transaction states the most [gas](/en/glossary#gas) it may use, and the network charges only for the gas it really uses. Top up the **Total to Fund** the panel shows, as always. Whatever the rescue does not use stays on the gas wallet, and you can take it back afterwards with [Gas Wallet Asset Withdrawal](/en/asset-manager).
 
-With the header toggle on **Advanced**, the notice also shows the figures behind it. There is one line for each step of the rescue the network measured, named *Deploying the rescue contract* or *The rescue transaction*:
-
-*The rescue transaction: the network answered … gas; with the safety margin, the approved gas limit is … (the usual estimate is …).*
-
-The first number is what the network answered. The second is that answer with a safety margin added, and it is the most gas the step will be allowed to use when it is sent. The third is the site's usual estimate, for comparison. The last line reads *Each gas limit above was checked against … gas and fits within it.* That figure is a limit the site read from the network through your RPC address. It can be the network's own limit or one the RPC sets for itself, and the screen does not say which: all the line claims is that every limit above fits under it.
+With the header toggle on **Advanced**, the notice also shows the figures behind it. There is one line for each step of the rescue the network measured, named *Deploying the rescue contract* or *The rescue transaction*, and each line gives three numbers. The first is what the network answered. The second is that answer with a safety margin added, and it is the most gas the step will be allowed to use when it is sent. The third is the site's usual estimate, for comparison. A last line gives one more figure and says that every limit above was checked against it and fits within it. That figure is a limit the site read from the network through your RPC address. It can be the network's own limit or one the RPC sets for itself, and the screen does not say which: all the line claims is that every limit above fits under it.
 
 ### Send {#send}
 
@@ -813,7 +803,7 @@ The message on the card titled **Transaction Failed**, above the buttons, says w
 
 Then press **Retry — Back to Check**. It takes you back to **Check**, where the plan is prepared again from what you entered; simulate it, approve it with **Proceed to Fund Gas Wallet**, and top up and send as before. When the message is about Permit signatures, the permits are signed again there as well. Two messages ask for one more thing — an approval in the batch addressed to a wallet, and a token transfer that also sends native currency: after **Retry — Back to Check**, change that entry on **What to rescue**.
 
-One message is about gas, and it asks you to change the connection first: *The network — or the RPC address you chose — says one transaction may use less gas than the plan approved for this step, so this step was neither signed nor sent, and its funds are still in the gas wallet; the log above shows which steps had already gone through. Switch to another RPC address, or press “Retry — Back to Check” to prepare the plan again.* It means that, according to the RPC address you send through, one transaction may now use less gas than this step was approved with. The site does not squeeze the step under that limit: a step sent with less gas than it needs runs out of gas on the network, and the gas it burned is still paid for. So this step was not signed and not sent, and its funds are still on the gas wallet. Open **Your own RPC address** in the network selector in the header, enter another address for this network, then press **Retry — Back to Check** and go on as above. If you press **Retry — Back to Check** on the same address and the same message comes back, the address is what has to change.
+One message is about gas, and it asks you to change the connection first. It says that the network, or the RPC address you chose, allows one transaction less gas than the plan approved for this step, so this step was neither signed nor sent and its funds are still in the gas wallet; it points to the log above for the steps that had already gone through. The site does not squeeze the step under that limit: a step sent with less gas than it needs runs out of gas on the network, and the gas it burned is still paid for. Open **Your own RPC address** in the network selector in the header, enter another address for this network, then press **Retry — Back to Check** and go on as above. If you press **Retry — Back to Check** on the same address and the same message comes back, the address is what has to change.
 
 ## Next
 
