@@ -68,16 +68,16 @@ Sometimes **Check** opens on a plan prepared earlier that the site will no longe
 
 The site sends a plan only when it can prove which entries the plan was prepared from, and that those are the entries you have now. It keeps a plan it cannot prove on screen, read-only, in three cases:
 
-- **It was prepared by an earlier version of the site**, from before plans recorded what they were prepared from. Nothing says what this plan is for, so it is not sent.
+- **It was prepared by an earlier version of the site** — from before plans recorded what they were prepared from, or with that record in an older format this version cannot compare. Nothing it can check says what this plan is for, so it is not sent.
 - **You changed an entry on an earlier step after this plan had been sent from this tab** — fully, partly, or in a send a reload interrupted. The plan stays so that what was sent, and how it ended, can still be followed, but it is not sent again.
-- **You changed an entry, and this browser will not let the site read its record of whether this plan was sent.** The site cannot tell whether a send of it is on its way, so it keeps the plan rather than throw away something that may have gone out. Before you prepare it again, look up the gas wallet in an explorer, as [described below](#how-to-look-up-the-gas-wallet-in-an-explorer), to see whether anything was sent from it for this rescue.
+- **You changed an entry, and the site cannot find out from its record whether this plan was sent** — this browser will not let it read the record, or the record it reads cannot be matched to this plan. The site cannot tell whether a send of it is on its way, so it keeps the plan rather than throw away something that may have gone out — even when, in fact, it was never sent. Before you prepare it again, look up the gas wallet in an explorer, as [described below](#how-to-look-up-the-gas-wallet-in-an-explorer), to see whether anything was sent from it for this rescue.
 
-A changed entry on its own does not do this. If the plan was never sent, the site simply discards it, and **Check** prepares a new one from what you entered now — see [How the Rescue Is Prepared](#how-the-rescue-is-prepared).
+A changed entry on its own does not do this. When the site's record says plainly that the plan was never sent, the site simply discards it, and **Check** prepares a new one from what you entered now — see [How the Rescue Is Prepared](#how-the-rescue-is-prepared). And a record the site cannot read changes nothing about a plan that still matches what you entered: that plan stays sendable as usual.
 
 - **Prepare again** discards that plan and prepares a new one from what you entered now. Your entries and the gas wallet stay; simulate the new plan as usual.
 - **Start over** discards the plan and everything you entered about the compromised wallets, what to rescue and where to send it. It asks first, in a window titled **Start the rescue over?**: the compromised wallets' keys you pasted are removed from this tab, so you will paste them again on step 1, and the gas wallet and its backup stay. **Keep this plan** closes the window and changes nothing. If this browser does not let the erase finish, a box says so — see [What Start Over and Finish Erase](#what-start-over-and-finish-erase).
 
-On the top-up and send screens, the same plan carries a box titled **This Plan Can No Longer Be Sent**. Its **Prepare again** button takes you back to **Check**, where the plan is prepared again. A plan that was already sent from this tab gets no box there: the **Send** screen keeps showing that send and how it ended, as before.
+On the top-up and send screens, the same plan carries a box titled **This Plan Can No Longer Be Sent**. Its **Prepare again** button takes you back to **Check**, where the plan is prepared again. When the site knows this plan was already sent from this tab, there is no box there: the **Send** screen keeps showing that send and how it ended, as before. When it only cannot rule a send out, the box is shown.
 
 ### When Permit Signatures Are Expiring
 
@@ -303,7 +303,7 @@ That is the ordinary shape of it, and the answers below take it as read. One of 
 
 Two of them are the exception, and they are the only two: [The Network Reorganised and the Rescue Did Not Happen](#the-network-reorganised-and-the-rescue-did-not-happen) and [The Network Included the Transaction Again and Something Else Came of It](#the-network-included-the-transaction-again-and-something-else-came-of-it). Those two refute what the send step recorded, so there the line does more than hold a button back: after a send that reported success, **Finish — Manage Gas Wallet Assets** is blocked and **Retry — Back to Check** is offered anyway. No other answer overrules the send step like that — the rest can only take something away.
 
-One more thing about the buttons themselves: **a button the page has held back says why, in plain sight.** The reason is a line of text right under the button, or under the pair it sits in — there is nothing to hover over or tap to make it appear. Where the step already says the reason in a note of its own, the button does not say it a second time; that note is its reason. A held-back button still takes its turn when you move through the page with the **Tab** key, and a screen reader reads its reason together with it; pressing it does nothing. The answers below quote those reasons as they appear.
+One more thing about the buttons themselves: **a button the page has held back says why, in plain sight.** On this screen the reason is a line of text right under the button, or under the pair it sits in — there is nothing to hover over or tap to make it appear. Where the step already says the reason in a note of its own, the button does not say it a second time; that note is its reason. And a button whose own label names the wait, such as **Sending…**, needs no line at all. A held-back button still takes its turn when you move through the page with the **Tab** key, and a screen reader reads its reason together with it; pressing it does nothing. The answers below quote those reasons as they appear.
 
 Every answer the check can give has a section of its own below. Two things are worth knowing before you read them: an empty line means nothing is needed from you — the transaction is permanent or on its way there, and the text above **Erase keys from this browser** says which — and exactly one answer comes with a button that changes something.
 
@@ -734,16 +734,16 @@ Two more buttons end a rescue in this browser: **Start over**, which **Check** o
 
 Usually that is all there is to it. Sometimes a box over the step you land on says how the erase went:
 
-- **Erasing the Keys Waits for the Send to End** — a send of this rescue had not ended yet, so the erase waits for it and then happens by itself, even if you leave the Workspace meanwhile. Until then the earlier steps cannot be changed, and the box warns: *Until then, do not reload the page or leave the site in this tab: the erase would be cancelled, and the keys would stay stored.*
+- **Erasing the Keys Waits for the Send to End** — a send in this tab had not ended yet. The erase waits for every send still running in this tab, not only this rescue's, and then happens by itself, even if you leave the Workspace meanwhile. Until then the earlier steps cannot be changed, and the box warns: *Until then, do not reload the page or leave the site in this tab: the erase would be cancelled, and the keys would stay stored.*
 - **The Keys Were Erased** — the send it waited for has ended, and the erase is done. **Dismiss** hides the box.
-- **The Compromised Wallets' Keys Were Not Erased** — the erase did not happen. The next section is about this box.
-- **The Keys Were Not Erased: the Rescue Changed** — the erase waited for a send, and by the time it could run, the rescue stored here was no longer the one you had confirmed erasing, so it was cancelled rather than take something you had not confirmed. The keys are still stored. **Try again** erases what is there now, as in the next section.
+- **The Compromised Wallets' Keys Were Not Erased** — the site could not confirm the erase. The next section is about this box.
+- **The Keys Were Not Erased: the Rescue Changed** — the erase waited for a send, and by the time it could run, the rescue stored here was no longer the one you had confirmed erasing, so it was cancelled rather than take something you had not confirmed. The site could not confirm an erase here either, so treat the keys as possibly still stored. **Try again** erases what is there now, as in the next section.
 
 ### The Compromised Wallets' Keys Were Not Erased
 
 The box reads: *This browser did not let the erase finish. The keys you pasted, what you chose to rescue and where to send it are still stored here, and a reload brings them back. Nothing on the blockchain is affected.*
 
-The screen moved on as if the erase had happened, but this browser would not let the site change what it had stored, so the keys are still in it. Nothing about your rescue has changed: what was sent stays sent, and the gas wallet is where it was. What is at stake is only who else can read this browser's storage — which matters most on a computer that is not yours.
+The screen moved on as if the erase had happened, but the site could not confirm that it did. Usually that is because this browser would not let it change what it had stored, and then the keys are still here. Sometimes the erase was in fact written, and only the read the site makes afterwards to check it was refused or did not find what it expected. The box cannot tell those apart, so read it as a warning rather than as proof: **assume the keys may still be stored in this browser**. Nothing about your rescue has changed: what was sent stays sent, and the gas wallet is where it was. What is at stake is only who else can read this browser's storage — which matters most on a computer that is not yours.
 
 What to do:
 
