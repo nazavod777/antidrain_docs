@@ -49,7 +49,7 @@ The node the site reads network data through and sends transactions to. Differen
 
 ### Gas
 
-The network's charge for executing a transaction. It is paid only in the native coin. Every transaction states the most gas it may use — its gas limit. Gas set aside under that limit but not used is not charged. Some Layer 2 networks, such as Base or Optimism, also charge a small separate fee for publishing the transaction's data, on top of the gas.
+The network's charge for executing a transaction. It is paid only in the native coin. Every transaction states the most gas it may use — its gas limit. Gas set aside under that limit but not used is not charged. Some Layer 2 networks, such as Base or Optimism, also charge a separate fee for publishing the transaction's data, on top of the gas.
 
 ### Native token
 

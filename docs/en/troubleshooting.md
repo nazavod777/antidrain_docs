@@ -195,7 +195,7 @@ Some RPC providers update data with a delay.
 
 That delay can also hide a top-up of the gas wallet from the send. The site waits for it for a few seconds before signing; if the send still stops on the gas wallet's funds, [the next section](#sending-failed-after-broadcast) says what to check first.
 
-## Sending Failed After Broadcast
+## Sending Failed Before Signing or After Broadcast {#sending-failed-after-broadcast}
 
 If the site shows an error after sending but a tx hash already exists, check that hash in an explorer first.
 
