@@ -209,7 +209,7 @@ Do not send again until you understand what happened to the first tx hash. If th
 If the card says the network sees too little in the gas wallet, read whether the step was signed:
 
 - *This step was not signed or sent, and it spent nothing.* — it stopped before signing. Check the gas wallet's balance or its top-up, wait a minute if the top-up is still on its way, then press **Retry — Back to Check**.
-- *The network refused this signed step* — it was already handed to the network and may still go through. Look up the gas wallet in an explorer first, and only then press **Retry — Back to Check**.
+- *The network refused this signed step* — it was already handed to the network and may still go through. Look up the gas wallet in an explorer first: if it succeeded, check your safe address instead of retrying; if it is pending or unclear, wait a few minutes and look again rather than retrying. Press **Retry — Back to Check** only once you are sure it did not go through.
 
 [If Sending Fails](/en/simulation-funding-sending#if-sending-fails) explains both.
 
