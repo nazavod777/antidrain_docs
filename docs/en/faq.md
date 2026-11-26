@@ -31,7 +31,7 @@ After a successful simulation, on the last step, **Top up and send**. The site s
 
 ## Why is the amount to top up higher than usual?
 
-On some networks the network's answer for this rescue, with a safety margin added, comes out above the site's usual gas estimate, so the site used the larger figure. The top-up screen says so in a notice above the amount. Top up only what **Remaining to Fund** shows, and nothing if it is zero. Of the gas part of the amount, only the gas actually used is charged, and the rest stays on the gas wallet, where you can withdraw it afterwards. See [When the Amount Is Higher Than Usual](/en/simulation-funding-sending#when-the-amount-is-higher-than-usual).
+On some networks the network's answer for this rescue, with a safety margin added, comes out above the site's usual gas estimate, so the site used the larger figure. The top-up screen says so in a notice above the amount. Top up only what **Remaining to Fund** shows, and nothing if it is zero. Gas set aside for the rescue but not used by it is not charged: it stays on the gas wallet, and you can withdraw it afterwards. See [When the Amount Is Higher Than Usual](/en/simulation-funding-sending#when-the-amount-is-higher-than-usual).
 
 ## What should I do after a successful rescue?
 
