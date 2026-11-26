@@ -194,6 +194,8 @@ The gas wallet usually needs funds for:
 
 The panel adds these up as **Total to Fund**, and under it shows **Remaining to Fund**: the total minus what the gas wallet already holds. Send the **Remaining to Fund** amount of the network's coin to the gas wallet address the panel shows — and nothing, if it is zero — press **Refresh balance**, and once the balance is enough, press **Proceed to Send**.
 
+If the native service fee quote could not load, the panel withholds the total instead of showing zero and keeps **Proceed to Send** disabled even if the gas wallet already holds funds — the line under it reads *Service fee quote failed. Retry before continuing.* Check your connection and press **Retry service fee quote** so the panel can calculate the total and unlock **Proceed to Send**.
+
 Use the figure this plan shows you. The estimate is worked out for the route this particular rescue takes, so the same wallet and the same token can need a different amount on another run — an amount you remember from last time is not a substitute for the one on screen.
 
 The same panel can also list **Token Service Fee**, and that one is not part of the total. It is a percentage of what the rescue moves, taken out of the rescued assets when the transaction runs rather than out of the gas wallet's balance — and some of its rows carry an extra line saying the fee may not be charged at all. [Service Fees](/en/service-fees#when-a-fee-row-says-it-may-not-apply) explains both.
