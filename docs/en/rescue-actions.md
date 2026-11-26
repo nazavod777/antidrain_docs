@@ -168,7 +168,11 @@ Under the cards, **Tokens to move by signature** lists each wallet. If you ran *
 For each ticked token you set:
 
 - **Transfer Mode** — **Balance at execution** or **Exact amount**. An EIP-3009 token is signed only for an exact amount, and the field says so: *This token accepts a signature only for an exact amount, so the rescue moves exactly the amount set for it.*
-- **Amount (base units)** — filled in with the token's balance once the check answers, unless you typed one first. When the check finds no balance to fill in, it says *The check found no balance of this token to fill in. Type the amount to rescue, in base units.* A token is not signed until it has an amount.
+- **Amount (base units)** — filled in with the token's balance once the check answers, unless you typed one first. When there is no balance to fill in, the field says which of two things happened:
+  - the check read the balance and found none: *The check found no balance of this token to fill in. Press Check again, or type the amount to rescue, in base units.*
+  - the token accepts a permit, but its balance could not be read: *Could not read the balance of this token from the network yet. Press Check again, or enter the amount manually.*
+
+  In both cases the token's row offers **Check again**. It asks the network for this token's balance once more, without leaving the step, and fills in the amount if it finds a balance. An amount you typed yourself stays as it is. A token is not signed until it has an amount.
 - **Min received (base units)** — the smallest delivery you are willing to accept.
 
 The tokens go to your safe address, like every other method's.

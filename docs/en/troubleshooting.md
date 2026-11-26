@@ -193,6 +193,8 @@ Click refresh, check RPC, and check the explorer.
 
 Some RPC providers update data with a delay.
 
+That delay can also hide a top-up of the gas wallet from the send. The site waits for it for a few seconds before signing; if the send still stops on the gas wallet's funds, [the next section](#sending-failed-after-broadcast) says what to check first.
+
 ## Sending Failed After Broadcast
 
 If the site shows an error after sending but a tx hash already exists, check that hash in an explorer first.
@@ -203,6 +205,13 @@ Two things are possible:
 - The transaction reverted or was rejected by the network
 
 Do not send again until you understand what happened to the first tx hash. If the network rejected it, **Retry — Back to Check** takes you back to **Check**, where the plan is prepared again — see [If Sending Fails](/en/simulation-funding-sending#if-sending-fails).
+
+If the card says the network sees too little in the gas wallet, read whether the step was signed:
+
+- *This step was not signed or sent, and it spent nothing.* — it stopped before signing. Check the gas wallet's balance or its top-up, wait a minute if the top-up is still on its way, then press **Retry — Back to Check**.
+- *The network refused this signed step* — it was already handed to the network and may still go through. Look up the gas wallet in an explorer first, and only then press **Retry — Back to Check**.
+
+[If Sending Fails](/en/simulation-funding-sending#if-sending-fails) explains both.
 
 If the card reads *Page reload interrupted the in-flight send. Review the saved log and use Retry to return to Check.*, the page was reloaded during the send and lost track of it. The card does not mean the rescue failed, and the send may still land. The site itself keeps **Send Transaction** greyed out until the network shows how that send ended, and at most 10 minutes after the reload — see [After a Reload in the Middle of a Send](/en/simulation-funding-sending#after-a-reload-in-the-middle-of-a-send).
 
