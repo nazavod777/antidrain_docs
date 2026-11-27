@@ -346,7 +346,9 @@ would be a second name for one thing. The output speaks the local language.
   matching the product.
 - After touching tokens, run `npm run tokens:check`.
 - When you add a check, prove it fails: break the thing on purpose, confirm the
-  failure message names the real cause, then revert.
+  failure message names the real cause, then revert. Follow the check authoring
+  rubric in `TESTING.md` — strengthen existing checks rather than adding
+  redundant config-restatement self-tests or speculative one-off gates.
 - Report what you verified and what you did not. Never describe an unrun check
   as passing.
 

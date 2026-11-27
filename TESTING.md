@@ -129,6 +129,14 @@ can appear under what the run did not check. `lint` itself stays in the plan, be
 `dist/` and 0.6 seconds before a forty-second gate is exactly the order `AGENTS.md` asks for.
 `build-drift` is what keeps that division true.
 
+### Check authoring rubric (MUST / MUST NOT check)
+
+Every check and self-test carries maintenance cost on every future edit, so keep checks focused on real defects:
+
+- **MUST check:** every repo invariant (broken anchors, missing live URLs, RU/EN structural parity, WCAG AA contrast, axe/focus/forced-colors/language regressions on rendered pages), and for each check script's `--self-test` the canonical passing case, each recorded failure class, and an unreadable/empty input.
+- **MUST NOT check:** restated configuration constants (width lists, worker counts, literal arrays copied out of the script itself), speculative multi-fault combinations never seen in practice, or duplicate checks already enforced at a cheaper layer.
+- **Review findings & deletions:** a review finding strengthens or extends an existing check or its `--self-test` rather than spawning a new one-off check script. Delete obsolete checks or redundant self-test restatements in the same change that supersedes them.
+
 ## Manual checks
 
 Five items, and each states what it proves that **nothing automated can**. The trigger is the diff;
