@@ -306,7 +306,7 @@ and each is a local-only command whose output a person has to look at:
 | --- | --- |
 | `npm run preview` | Serve the built output |
 | `npm run screenshots` | Regenerates the UI screenshots from a live site, and records what each frame rendered in `docs/.vitepress/screenshots/manifest.json`. Local only; review every image, and commit the images and the manifest together |
-| `npm run screenshots:check` | Renders the same flow against a live site and fails when the committed frames no longer match it — text, elements, geometry and a few styles, never pixels. Writes nothing. Part of the site's pre-deploy sequence; it cannot see icons, images or pseudo-elements, so a redesign still needs eyes on the frames |
+| `npm run screenshots:check` | Renders the same flow against a live site and fails when the committed frames no longer match it — text, elements, geometry and a few styles, never pixels; a box that moved 1–2px is a warning, not a failure. Writes nothing. Part of the site's pre-deploy sequence; it cannot see icons, images or pseudo-elements, so a redesign still needs eyes on the frames |
 | `npm run og-image` | Regenerates the social preview card. Reproducible; look at the result before committing |
 
 ## Which check sees what — ask, do not remember

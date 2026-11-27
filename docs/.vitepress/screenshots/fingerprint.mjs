@@ -62,6 +62,15 @@ export const STYLE_PROPERTIES = [
 /** How far an edge may move, in CSS pixels, before it counts. Subpixel layout rounds either way. */
 export const GEOMETRY_TOLERANCE_PX = 1
 
+/**
+ * How far an edge may move before it FAILS. Between the tolerance and this, a box is reported as a
+ * warning and the run still passes: a font that rasterises a line a pixel taller or a scrollbar that
+ * takes two pixels moves boxes by that much and changes nothing a reader sees in the frame. Past it
+ * the layout has really moved. Only geometry gets this band — a changed text, a changed element or a
+ * changed style is a different frame and always fails.
+ */
+export const GEOMETRY_WARN_PX = 2
+
 /** How many differences one frame reports before it summarises the rest. */
 const MAX_REPORTED_PER_FRAME = 8
 
@@ -192,8 +201,8 @@ export function missingFrames(captured, expected, langs) {
 
 const describe = (node) => `<${node.tag}${node.role ? ` role=${node.role}` : ''}>${node.text ? ` "${node.text}"` : ''}`
 
-const boxMoved = (left, right) =>
-  left.some((value, index) => Math.abs(value - right[index]) > GEOMETRY_TOLERANCE_PX)
+/** The furthest any edge of a box moved, in CSS pixels. */
+const boxShift = (left, right) => Math.max(...left.map((value, index) => Math.abs(value - right[index])))
 
 const STYLE_SEPARATOR = ' | '
 
@@ -212,9 +221,20 @@ export function styleChanges(before, after) {
   )
 }
 
-/** Pure: what changed between two fingerprints of one frame, most readable first. */
-export function compareFrame(expected, actual) {
+const capReported = (notes) =>
+  notes.length > MAX_REPORTED_PER_FRAME
+    ? [...notes.slice(0, MAX_REPORTED_PER_FRAME), `…and ${notes.length - MAX_REPORTED_PER_FRAME} more`]
+    : notes
+
+/**
+ * Pure: what changed between two fingerprints of one frame, most readable first, split by weight.
+ * `failures` are what the frame no longer shows: text, elements, styles, and a box that moved by
+ * more than `GEOMETRY_WARN_PX`. `warnings` are boxes that moved by more than the tolerance and no
+ * more than the warning band — noted so a person can look, never a reason to fail.
+ */
+export function compareFrameDetailed(expected, actual) {
   const notes = []
+  const warnings = []
   const expectedText = expected.map((node) => node.text).filter(Boolean)
   const actualText = actual.map((node) => node.text).filter(Boolean)
 
@@ -237,32 +257,39 @@ export function compareFrame(expected, actual) {
       notes.push(`#${index} ${describe(before)} became ${describe(after)}`)
       continue
     }
-    if (boxMoved(before.box, after.box)) {
+    const shift = boxShift(before.box, after.box)
+    if (shift > GEOMETRY_WARN_PX) {
       notes.push(`#${index} ${describe(after)} box [${before.box}] -> [${after.box}]`)
+    } else if (shift > GEOMETRY_TOLERANCE_PX) {
+      warnings.push(`#${index} ${describe(after)} box [${before.box}] -> [${after.box}] (within ${GEOMETRY_WARN_PX}px, not a failure)`)
     }
     if (before.style !== after.style) {
       notes.push(`#${index} ${describe(after)} ${styleChanges(before.style, after.style).join(', ')}`)
     }
   }
 
-  if (notes.length > MAX_REPORTED_PER_FRAME) {
-    return [...notes.slice(0, MAX_REPORTED_PER_FRAME), `…and ${notes.length - MAX_REPORTED_PER_FRAME} more`]
-  }
-  return notes
+  return { failures: capReported(notes), warnings: capReported(warnings) }
+}
+
+/** Pure: what a frame no longer shows. The failures of `compareFrameDetailed`. */
+export function compareFrame(expected, actual) {
+  return compareFrameDetailed(expected, actual).failures
 }
 
 /**
- * Pure: every way the committed frames disagree with the manifest and with the site as rendered now.
+ * Pure: every way the committed frames disagree with the manifest and with the site as rendered now,
+ * and every small geometry drift that is only worth a look.
  *
  * `images` is `{ lang: { fileName: sha256 } }` for what is on disk; `rendered` is the fingerprints
  * of the run just made, or `null` when only the files are being compared.
  */
-export function auditManifest({ manifest, images, rendered, expected, langs }) {
+export function auditManifestDetailed({ manifest, images, rendered, expected, langs }) {
   if (!manifest || manifest.version !== MANIFEST_VERSION) {
-    return [`the manifest is missing or not version ${MANIFEST_VERSION}; run npm run screenshots`]
+    return { failures: [`the manifest is missing or not version ${MANIFEST_VERSION}; run npm run screenshots`], warnings: [] }
   }
 
   const failures = []
+  const warnings = []
   for (const lang of langs) {
     const wanted = expected.map((name) => `${name}.webp`).sort()
     const onDisk = Object.keys(images[lang] ?? {}).sort()
@@ -282,11 +309,18 @@ export function auditManifest({ manifest, images, rendered, expected, langs }) {
       }
       const current = rendered?.[lang]?.[name]
       if (current) {
-        for (const note of compareFrame(recorded.nodes, current)) failures.push(`${lang}/${name}: ${note}`)
+        const compared = compareFrameDetailed(recorded.nodes, current)
+        for (const note of compared.failures) failures.push(`${lang}/${name}: ${note}`)
+        for (const note of compared.warnings) warnings.push(`${lang}/${name}: ${note}`)
       }
     }
   }
-  return failures
+  return { failures, warnings }
+}
+
+/** Pure: the failures of `auditManifestDetailed`. */
+export function auditManifest(audit) {
+  return auditManifestDetailed(audit).failures
 }
 
 function expectNotes(notes, fragment, description) {
@@ -346,6 +380,23 @@ export function runManifestSelfTest() {
   if (compareFrame(frame, [node({ box: [1, 0, 121, 44] }), frame[1]]).length !== 0) {
     throw new Error('Screenshot manifest self-test failed: a one-pixel subpixel shift counted as drift')
   }
+  // The warning band: past the tolerance and within it, a box is noted and nothing fails; past it, it fails.
+  const drift = compareFrameDetailed(frame, [node({ box: [0, 0, 122, 44] }), frame[1]])
+  if (drift.failures.length !== 0 || drift.warnings.length !== 1 || !drift.warnings[0].includes('box [0,0,120,44] -> [0,0,122,44]')) {
+    throw new Error(`Screenshot manifest self-test failed: a two-pixel drift reported ${JSON.stringify(drift)}`)
+  }
+  expectNotes(compareFrame(frame, [node({ box: [0, 0, 123, 44] }), frame[1]]), 'box [0,0,120,44] -> [0,0,123,44]', 'a three-pixel drift')
+  if (compareFrameDetailed(frame, [node({ box: [0, 0, 123, 44] }), frame[1]]).warnings.length !== 0) {
+    throw new Error('Screenshot manifest self-test failed: a failing drift was also reported as a warning')
+  }
+  // Small geometry never excuses anything else on the same element or frame.
+  const nudgedAndRenamed = compareFrameDetailed(frame, [node({ text: 'Create Wallet', box: [0, 0, 122, 44] }), frame[1]])
+  if (!nudgedAndRenamed.failures.some((note) => note.includes('text gone: "Generate Wallet"')) || nudgedAndRenamed.warnings.length !== 1) {
+    throw new Error(`Screenshot manifest self-test failed: a renamed, nudged button reported ${JSON.stringify(nudgedAndRenamed)}`)
+  }
+  expectNotes(compareFrame(frame, [node({ tag: 'a', box: [0, 0, 122, 44] }), frame[1]]), 'became <a>', 'a nudged button that became a link')
+  expectNotes(compareFrame(frame, [node({ box: [0, 0, 122, 44], style: styleOf('blue') }), frame[1]]), 'background-color red -> blue', 'a nudged, recoloured button')
+  expectNotes(compareFrame(frame, [node({ box: [0, 0, 122, 44] })]), 'element count 2 -> 1', 'a nudged button beside a vanished element')
   expectNotes(compareFrame(frame, [node({ text: 'Create Wallet' }), frame[1]]), 'text gone: "Generate Wallet"', 'a renamed button')
   expectNotes(compareFrame(frame, [node({ box: [0, 0, 160, 44] }), frame[1]]), 'box [0,0,120,44] -> [0,0,160,44]', 'a wider button')
   const recoloured = compareFrame(frame, [node({ style: styleOf('blue') }), frame[1]])
@@ -364,6 +415,11 @@ export function runManifestSelfTest() {
   const many = Array.from({ length: 20 }, (_, index) => node({ text: `t${index}` }))
   const capped = compareFrame(many, many.map((entry) => ({ ...entry, style: styleOf('blue') })))
   expectNotes(capped, '…and 12 more', 'a frame with more differences than the report shows')
+  expectNotes(
+    compareFrameDetailed(many, many.map((entry) => ({ ...entry, box: [0, 0, 122, 44] }))).warnings,
+    '…and 12 more',
+    'a frame with more warnings than the report shows',
+  )
 
   const expected = ['01-a']
   const langs = ['ru']
@@ -392,6 +448,11 @@ export function runManifestSelfTest() {
     'ru/01-a: text gone',
     'a frame the site now renders differently',
   )
+  // A drift inside the warning band passes the audit and is still reported, named by frame.
+  const jittered = auditManifestDetailed({ manifest, images: { ru: { '01-a.webp': 'h1' } }, rendered: { ru: { '01-a': [node({ box: [0, 0, 122, 44] }), frame[1]] } }, expected, langs })
+  if (jittered.failures.length !== 0 || jittered.warnings.length !== 1 || !jittered.warnings[0].startsWith('ru/01-a: #0')) {
+    throw new Error(`Screenshot manifest self-test failed: a jittered frame audited as ${JSON.stringify(jittered)}`)
+  }
 
   const missing = missingFrames({ ru: { '01-a': frame } }, ['01-a', '02-b'], ['ru', 'en'])
   if (missing.join(',') !== 'ru/02-b,en/01-a,en/02-b') {

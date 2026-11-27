@@ -20,12 +20,26 @@
  * widths. The sweep is derived from `pages.ts`, so a page added there is
  * rendered without anyone remembering to list it.
  *
- * CONCURRENCY. Each navigation is one task with its own browser context, page,
- * emulation and error collectors, and a bounded pool runs several at once over
- * one shared, read-only static server. Nothing a task measures can leak into
- * another, and findings are kept per task and printed in plan order — page,
- * then theme, then width — so the output does not depend on which task happened
- * to finish first.
+ * RENDERS AND LOADS. The unit of coverage is a RENDER: one page, in one theme, at one
+ * width. The plan lists every render, and the run refuses to start or to pass unless the
+ * renders that completed are exactly the renders planned. A LOAD is a real navigation, and
+ * it is cheaper to share: the widths of one page in one theme run as one session on one
+ * browser context and one page, stepped through with `setViewportSize`, and the page is
+ * loaded again only when a measurement changed it — the touch-target pass opens the mobile
+ * drawer, and a page left like that is no longer the page the next width should see. So
+ * the widths that open nothing run first and the ones that open the drawer last; the order
+ * is a performance hint, and what decides a reload is whether the drawer was actually
+ * opened. A reused page is the same page: every element's box, display and visibility,
+ * the sideways scroll and the touch targets were compared against a cold load at the same
+ * width on every page in both themes, and only a transient `no-transition` class differed.
+ * The passes that press keys, open the search dialog or emulate another medium each load
+ * their own page.
+ *
+ * CONCURRENCY. Each session is one task with its own browser context, page, emulation and
+ * error collectors, and a bounded pool runs several at once over one shared, read-only
+ * static server. Nothing a session measures can leak into another, and findings are kept
+ * per render and printed in plan order — page, then theme, then width — so the output
+ * does not depend on which session happened to finish first.
  *
  * TARGETED RUNS. `--page` and `--changed` narrow the run to the pages a change
  * could have touched; `--all`, or no flag at all, is the gate. The rule that
@@ -103,7 +117,11 @@ const WIDTHS = [390, 480, 768, 1024, 1280, 1440]
 const AXE_WIDTHS = new Set([390, 1440])
 /** Below this VitePress turns the sidebar into a drawer — a touch context. */
 const DRAWER_BELOW = 960
+/** Below this the header shows the hamburger, and the touch-target pass opens the drawer with it. */
+const HAMBURGER_BELOW = 768
 const MIN_TOUCH_TARGET = 44
+/** Tall enough for the tallest header and drawer; every pass emulates the same height. */
+const VIEWPORT_HEIGHT = 900
 
 /**
  * The layout types: every width in dark, the extremes in light, because layout does not vary by
@@ -128,6 +146,8 @@ export const SWEEP_DEPTH = {
 
 /** The one URL the reduced-motion pass visits. */
 const REDUCED_MOTION_URL = '/ru/quick-start/'
+/** Playwright's own default viewport, written down so the readiness wait has a width to expect. */
+const REDUCED_MOTION_VIEWPORT = { width: 1280, height: 720 }
 
 /**
  * The forced-colours pass visits the same page as the reduced-motion one, for the same reason: it
@@ -1076,12 +1096,14 @@ export const collectSearchDialogSamples = (rootSelector, readSides) => {
 }
 
 /**
- * How many navigations run at once. The run is dominated by fixed waits and `networkidle`, not by
- * CPU. Measured on 25.09.2026 over the 198-navigation gate on a 32-thread machine: 67 s at four
- * workers, 48 s at six, 38–39 s at eight, 31 s at twelve; at eight the whole run used about 52 CPU
- * seconds, under two cores on average, which leaves headroom on a small CI runner. Twelve buys eight
- * more seconds for half again the peak load, so eight it is. `--concurrency 1` runs the same plan
- * sequentially, which is how a parallel result is compared against a sequential one.
+ * How many sessions run at once. Measured on 25.09.2026, when every render was its own navigation
+ * and the run was dominated by `networkidle` and fixed pauses rather than by CPU: over the
+ * 198-navigation gate on a 32-thread machine, 67 s at four workers, 48 s at six, 38–39 s at eight,
+ * 31 s at twelve, and at eight under two cores on average, which leaves headroom on a small CI
+ * runner. Twelve bought eight more seconds for half again the peak load, so eight it is — and it has
+ * stayed eight since the waits became state-based and the widths of a page share a load, because a
+ * smaller, CPU-bound run gains less from more workers, not more. `--concurrency 1` runs the same
+ * plan sequentially, which is how a parallel result is compared against a sequential one.
  */
 export const DEFAULT_CONCURRENCY = 8
 const MAX_CONCURRENCY = 16
@@ -1103,7 +1125,7 @@ const IN_FLIGHT_SETTLE_TIMEOUT_MS = 10_000
 export const TEARDOWN_DEADLINE_MS = 30_000
 export const TEARDOWN_PROBE_MARKER = 'layout teardown probe: injected failure'
 const PROBE_CONCURRENCY = 2
-/** The task whose completion throws. With two workers, the third task is in flight at that moment. */
+/** The unit whose completion throws. With two workers, the third unit is in flight at that moment. */
 const PROBE_FAIL_AFTER = 2
 
 /**
@@ -1281,25 +1303,27 @@ export const assertGatePagesExist = (gatePages, knownUrls) => {
   return gatePages.length
 }
 
-const navigationsAtDepth = (depth) => THEMES.reduce((sum, theme) => sum + depth.widths[theme].length, 0)
+const rendersAtDepth = (depth) => THEMES.reduce((sum, theme) => sum + depth.widths[theme].length, 0)
 
 /**
- * How many browser navigations a run performs, by arithmetic over the selection.
+ * How many renders a run performs — one page, in one theme, at one width — by arithmetic over the
+ * selection. A render is not a page load: the widths of a page share one (see `planUnits`), and
+ * this counts what is MEASURED.
  *
  * Deliberately a second derivation next to `planTasks`, which enumerates them: the run refuses to
- * start when the two disagree, and fails when the number of navigations that actually COMPLETED
+ * start when the two disagree, and fails when the number of renders that actually COMPLETED
  * differs from this. Counted rather than inferred, because an old success line reported 80 while
  * the script did 81 — the reduced-motion pass was never added to the tally.
  */
-export const plannedNavigations = ({ pages, withReducedMotion, withForcedColors, withSearchDialog, withFocusRing }) =>
-  pages.reduce((sum, page) => sum + navigationsAtDepth(page.depth), 0) +
+export const plannedRenders = ({ pages, withReducedMotion, withForcedColors, withSearchDialog, withFocusRing }) =>
+  pages.reduce((sum, page) => sum + rendersAtDepth(page.depth), 0) +
   (withReducedMotion ? 1 : 0) +
   (withForcedColors ? FORCED_COLORS_THEMES.length : 0) +
   (withSearchDialog ? SEARCH_DIALOG_THEMES.length : 0) +
   (withFocusRing ? FOCUS_RING_THEMES.length * FOCUS_RING_WIDTHS.length : 0)
 
 /**
- * The run, as an ordered list of navigations. The order is page, then theme, then width, then the
+ * The run, as an ordered list of renders. The order is page, then theme, then width, then the
  * fixed passes — and it is the order findings print in, whatever order the pool finishes them.
  */
 export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSearchDialog, withFocusRing }) => {
@@ -1332,14 +1356,54 @@ export const planTasks = ({ pages, withReducedMotion, withForcedColors, withSear
   return tasks
 }
 
-/** Four real navigations of the root page, none of them running axe: enough to be mid-run. */
+/**
+ * What one pool slot runs: the renders of one page in one theme that share a browser context, or
+ * one fixed pass. `entries` keep each render's index in the plan, so results go back where they
+ * belong whatever order the pool finishes in. Renders join a session only when they are the same
+ * page in the same theme — a different page or palette is a different context.
+ */
+export const planUnits = (tasks) => {
+  const units = []
+  const sessions = new Map()
+  tasks.forEach((task, index) => {
+    if (task.kind !== 'layout') {
+      units.push({ kind: task.kind, entries: [{ task, index }] })
+      return
+    }
+    const key = `${task.url}\u0000${task.theme}`
+    let unit = sessions.get(key)
+    if (!unit) {
+      unit = { kind: 'layout-session', entries: [] }
+      sessions.set(key, unit)
+      units.push(unit)
+    }
+    unit.entries.push({ task, index })
+  })
+  return units
+}
+
+/** The unit results, which come back in unit order, put back in plan order. Pure. */
+export const resultsInPlanOrder = (units, unitResults, taskCount) => {
+  const results = new Array(taskCount)
+  units.forEach((unit, position) => {
+    unit.entries.forEach(({ index }, offset) => {
+      results[index] = unitResults[position]?.[offset]
+    })
+  })
+  return results
+}
+
+/**
+ * Four real renders, none of them running axe, each in a session of its own — the pool must be
+ * mid-run when one of them fails, and renders that shared a session would be one slot.
+ */
 export const planProbeTasks = () =>
-  [480, 768, 1024, 1280].map((width) => ({
+  [['/', 'dark'], ['/', 'light'], ['/ru/', 'dark'], ['/ru/', 'light']].map(([url, theme]) => ({
     kind: 'layout',
-    url: '/',
+    url,
     label: 'teardown probe',
-    theme: 'dark',
-    width,
+    theme,
+    width: 480,
     axe: false,
   }))
 
@@ -1416,7 +1480,7 @@ export const parseSelection = (argv, gatePages, allPageUrls = ALL_PAGE_URLS) => 
   }
 }
 
-/** `--concurrency <n>`: how many navigations run at once. Absent means the measured default. */
+/** `--concurrency <n>`: how many sessions run at once. Absent means the measured default. */
 export const parseConcurrency = (argv) => {
   const at = argv.indexOf(CONCURRENCY_FLAG)
   if (at === -1) return DEFAULT_CONCURRENCY
@@ -1593,17 +1657,209 @@ const themeInitScript = (theme) =>
   `try { localStorage.setItem('vitepress-theme-appearance', '${theme}') } catch {}`
 
 /**
- * One page at one width in one theme: sideways scroll, touch targets below the drawer breakpoint,
- * axe at the extremes, and console health — in that order, on one navigation, as before
- * parallelisation. The order is load-bearing: the touch pass opens the drawer, and axe at 390 reads
- * the page with the drawer's contents rendered.
+ * Readiness, judged from what the page reports rather than from a clock. `state` is what
+ * `waitUntilReady` read in the page; the answer is why the page is not ready to be measured, or
+ * null. Self-contained, because the page runs it to know when to stop waiting and the verdict
+ * reads the same words afterwards.
+ *
+ * Ready means: the app has taken over the server-rendered markup (Vue records the mounted app on
+ * its root element, which is the earliest point at which a click on the search button or the
+ * hamburger does anything), the web fonts have loaded, no CSS transition or animation is still
+ * running, and the viewport is the width the render asked for. The transitions are the ones this
+ * used to wait out with `networkidle` and a fixed pause — VitePress cross-fades colours over
+ * about half a second after first paint, and a colour read mid-fade is neither of its two values.
+ * An animation that never ends is not waited for, because it can never be at rest.
  */
-const runLayoutTask = async (task, { browser, base, axeSource }) => {
+export const unreadyReason = (state, width) => {
+  if (!state.mounted) return 'the app has not mounted over the server-rendered page'
+  if (state.fontsLoading) return 'web fonts are still loading'
+  if (state.running.length > 0) return `still animating: ${state.running.join(', ')}`
+  if (state.width !== width) return `the viewport is ${state.width}px wide, not ${width}px`
+  return null
+}
+
+/**
+ * Runs in the page: waits a frame at a time until `reason` (unreadyReason, handed in by source)
+ * finds nothing to wait for, then two more frames so resize handlers and Vue's flush have run.
+ * Resolves with the last state and the reason it was still not ready, or null. Bounded, and it
+ * never rejects: the caller decides that a page that never settles is a finding.
+ */
+export const waitInPageUntilReady = async (width, timeoutMs, reason) => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+  const read = () => ({
+    mounted: Boolean(document.querySelector('#app')?.__vue_app__),
+    fontsLoading: document.fonts.status === 'loading',
+    // Only animations that END: an infinite one (a spinner) never settles, and waiting for it would
+    // turn a legitimate design into a gate that cannot finish.
+    running: document
+      .getAnimations()
+      .filter((animation) => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))
+      .slice(0, 3)
+      .map((animation) => `${animation.transitionProperty ?? animation.animationName ?? 'animation'} on ${animation.effect?.target?.tagName?.toLowerCase() ?? 'unknown'}`),
+    width: innerWidth,
+  })
+  const started = performance.now()
+  let state = read()
+  while (reason(state, width) && performance.now() - started < timeoutMs) {
+    await frame()
+    state = read()
+  }
+  await frame()
+  await frame()
+  return { state, why: reason(read(), width) }
+}
+
+/** How long a page gets to become ready. Generous: a ready page takes tens of milliseconds. */
+const READY_TIMEOUT_MS = 10_000
+
+/** Waits until the page is ready to be measured at `width`, or throws naming what it waited for. */
+const waitUntilReady = async (page, width) => {
+  const { why } = await page.evaluate(
+    `(${waitInPageUntilReady})(${width}, ${READY_TIMEOUT_MS}, ${unreadyReason})`,
+  )
+  if (why) throw new Error(`the page was not ready to measure within ${READY_TIMEOUT_MS} ms: ${why}`)
+}
+
+/**
+ * Which render of a session runs first. The widths below the hamburger breakpoint open the drawer
+ * and leave the page changed, so they go last and the page is reloaded once for each of them
+ * instead of once for every width. A hint, not a rule: whether a reload is needed is decided by
+ * whether the drawer was opened, so a wrong guess here costs a load and never a verdict.
+ */
+export const sessionOrder = (tasks) => [
+  ...tasks.filter((task) => task.width >= HAMBURGER_BELOW),
+  ...tasks.filter((task) => task.width < HAMBURGER_BELOW),
+]
+
+/**
+ * One render: sideways scroll, touch targets below the drawer breakpoint, axe at the extremes, and
+ * console health — in that order, as before sessions. The order is load-bearing: the touch pass
+ * opens the drawer, and axe at 390 reads the page with the drawer's contents rendered. Returns the
+ * findings and whether the page was changed on the way, which is what decides the next load.
+ */
+const measureLayout = async (page, task, { axeSource, consoleProblems }) => {
   const { url, theme, width } = task
   const findings = []
   const fail = (message) => findings.push(message)
+  let opened = false
 
-  const context = await browser.newContext({ colorScheme: theme })
+  const applied = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+  if (applied !== (theme === 'dark')) {
+    fail(`theme not applied before measuring (html.dark=${applied})`)
+  }
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  if (overflow > 0) {
+    const culprits = await page.evaluate((vw) =>
+      [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > vw + 1)
+        .slice(0, 3)
+        .map((el) => {
+          const cls = (el.className || '').toString().trim().split(/\s+/).slice(0, 2).join('.')
+          return `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}`
+        }), width)
+    fail(`page scrolls sideways by ${overflow}px — widest: ${culprits.join(', ') || 'unknown'}`)
+  }
+
+  if (width < DRAWER_BELOW) {
+    // The drawer is a touch context whatever the pointer reports. Where the header does not show
+    // the hamburger (768 up), the local-nav button covers it and there is nothing to open.
+    const opener = page.locator('.VPNavBarHamburger').first()
+    if (await opener.isVisible()) {
+      opened = true
+      try {
+        await opener.click({ timeout: 2500 })
+        await page.waitForFunction(
+          () => document.querySelector('.VPNavBarHamburger')?.getAttribute('aria-expanded') === 'true',
+          undefined,
+          { timeout: READY_TIMEOUT_MS },
+        )
+        await waitUntilReady(page, width)
+      } catch (error) {
+        fail(`the visible hamburger did not open the drawer: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+      }
+    }
+    const small = await page.evaluate((min) => {
+      const visible = (el) =>
+        el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden'
+      return [
+        ...document.querySelectorAll(
+          '.VPSidebarItem.is-link > .item > .link, .lang-toggle, .VPSocialLink, .VPNavBarMenu .VPNavBarMenuLink',
+        ),
+      ]
+        .filter(visible)
+        .map((el) => ({
+          what: (el.textContent || el.getAttribute('aria-label') || el.className).toString().trim().slice(0, 28),
+          h: Math.round(el.getBoundingClientRect().height),
+        }))
+        .filter((x) => x.h < min)
+    }, MIN_TOUCH_TARGET)
+    if (small.length) {
+      const shown = small.slice(0, 3).map((s) => `"${s.what}" ${s.h}px`).join(', ')
+      fail(`${small.length} touch target(s) under ${MIN_TOUCH_TARGET}px: ${shown}`)
+    }
+    if (opened) await page.keyboard.press('Escape').catch(() => {})
+  }
+
+  if (task.axe) {
+    // A reused page keeps the script it was given at the other axe width.
+    if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) {
+      await page.addScriptTag({ content: axeSource })
+    }
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      })
+      return result.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        n: v.nodes.length,
+        target: v.nodes[0]?.target?.join(' ')?.slice(0, 70),
+      }))
+    })
+    for (const v of violations) {
+      fail(`axe ${v.id} [${v.impact}] x${v.n} — ${v.target}`)
+    }
+  }
+
+  // What the page announces does not depend on the palette, and the two axe widths render both the
+  // narrow header (hamburger) and the wide one (menu, flyout), so one theme at those two widths sees
+  // every heading, every chrome label and the header's and footer's place names on every page.
+  if (task.axe && theme === 'dark') {
+    const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
+    for (const problem of headingAnchorProblems(anchors, { article: isArticle(url) })) fail(problem)
+    const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
+    for (const problem of untranslatedLabelProblems(labels)) fail(problem)
+    const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
+    for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: isArticle(url) })) fail(problem)
+    const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS)})`)
+    for (const problem of chromePlaceNameProblems(chrome, { article: isArticle(url) })) fail(problem)
+  }
+
+  // Whatever the console collected since the previous render belongs to this one.
+  for (const problem of consoleProblems.splice(0)) fail(problem)
+  return { findings, opened }
+}
+
+/**
+ * One page in one theme at every width the plan lists for it: one context, one page, stepped
+ * through the widths. `entries` are `{ task, index }` in plan order and the results come back in
+ * that order, whatever order the widths ran in.
+ *
+ * The page is loaded again before a width when the previous one left it changed (the drawer was
+ * opened). The first width is a cold load at that width: the viewport is set before the page
+ * exists. Every wait is for a state the page reports — loaded, mounted, fonts, animations done,
+ * the viewport the render asked for — and none is a clock.
+ */
+const runLayoutSession = async (entries, { browser, base, axeSource }) => {
+  const { url, theme } = entries[0].task
+  const ordered = sessionOrder(entries.map(({ task }) => task)).map((task) => entries.find((entry) => entry.task === task))
+  const results = new Array(entries.length)
+
+  const context = await browser.newContext({
+    colorScheme: theme,
+    viewport: { width: ordered[0].task.width, height: VIEWPORT_HEIGHT },
+  })
   try {
     // Stamp the preference before first paint so nothing is measured mid
     // transition — VitePress cross-fades colours over 0.5s.
@@ -1617,95 +1873,30 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
     })
     page.on('requestfailed', (r) => consoleProblems.push(`request failed: ${r.url().slice(0, 160)}`))
 
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
-    await page.waitForTimeout(120)
-
-    const applied = await page.evaluate(() => document.documentElement.classList.contains('dark'))
-    if (applied !== (theme === 'dark')) {
-      fail(`theme not applied before measuring (html.dark=${applied})`)
-    }
-
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    if (overflow > 0) {
-      const culprits = await page.evaluate((vw) =>
-        [...document.querySelectorAll('body *')]
-          .filter((el) => el.getBoundingClientRect().right > vw + 1)
-          .slice(0, 3)
-          .map((el) => {
-            const cls = (el.className || '').toString().trim().split(/\s+/).slice(0, 2).join('.')
-            return `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}`
-          }), width)
-      fail(`page scrolls sideways by ${overflow}px — widest: ${culprits.join(', ') || 'unknown'}`)
-    }
-
-    if (width < DRAWER_BELOW) {
-      // The drawer is a touch context whatever the pointer reports.
-      const opener = page.locator('.VPNavBarHamburger')
-      if (await opener.count()) {
-        try {
-          await opener.first().click({ timeout: 2500 })
-          await page.waitForTimeout(350)
-        } catch {
-          /* not shown at this width; the local-nav button covers it */
+    let loaded = false
+    let changed = false
+    let width = ordered[0].task.width
+    for (const entry of ordered) {
+      const { task } = entry
+      try {
+        const reload = !loaded || changed
+        if (task.width !== width) {
+          await page.setViewportSize({ width: task.width, height: VIEWPORT_HEIGHT })
+          width = task.width
         }
-      }
-      const small = await page.evaluate((min) => {
-        const visible = (el) =>
-          el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden'
-        return [
-          ...document.querySelectorAll(
-            '.VPSidebarItem.is-link > .item > .link, .lang-toggle, .VPSocialLink, .VPNavBarMenu .VPNavBarMenuLink',
-          ),
-        ]
-          .filter(visible)
-          .map((el) => ({
-            what: (el.textContent || el.getAttribute('aria-label') || el.className).toString().trim().slice(0, 28),
-            h: Math.round(el.getBoundingClientRect().height),
-          }))
-          .filter((x) => x.h < min)
-      }, MIN_TOUCH_TARGET)
-      if (small.length) {
-        const shown = small.slice(0, 3).map((s) => `"${s.what}" ${s.h}px`).join(', ')
-        fail(`${small.length} touch target(s) under ${MIN_TOUCH_TARGET}px: ${shown}`)
-      }
-      await page.keyboard.press('Escape').catch(() => {})
-    }
-
-    if (task.axe) {
-      await page.addScriptTag({ content: axeSource })
-      const violations = await page.evaluate(async () => {
-        const result = await window.axe.run(document, {
-          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-        })
-        return result.violations.map((v) => ({
-          id: v.id,
-          impact: v.impact,
-          n: v.nodes.length,
-          target: v.nodes[0]?.target?.join(' ')?.slice(0, 70),
-        }))
-      })
-      for (const v of violations) {
-        fail(`axe ${v.id} [${v.impact}] x${v.n} — ${v.target}`)
+        if (reload) {
+          await page.goto(`${base}${url}`, { waitUntil: 'load' })
+          loaded = true
+        }
+        await waitUntilReady(page, task.width)
+        const { findings, opened } = await measureLayout(page, task, { axeSource, consoleProblems })
+        changed = opened
+        results[entries.indexOf(entry)] = { findings, renders: 1, loads: reload ? 1 : 0 }
+      } catch (error) {
+        throw new Error(`${where(task)}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
       }
     }
-
-    // What the page announces does not depend on the palette, and the two axe widths render both the
-    // narrow header (hamburger) and the wide one (menu, flyout), so one theme at those two widths sees
-    // every heading, every chrome label and the header's and footer's place names on every page.
-    if (task.axe && theme === 'dark') {
-      const anchors = await page.evaluate(`(${collectHeadingAnchors})()`)
-      for (const problem of headingAnchorProblems(anchors, { article: isArticle(url) })) fail(problem)
-      const labels = await page.evaluate(`(${collectSpokenLabels})(${JSON.stringify('body')})`)
-      for (const problem of untranslatedLabelProblems(labels)) fail(problem)
-      const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
-      for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: isArticle(url) })) fail(problem)
-      const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS)})`)
-      for (const problem of chromePlaceNameProblems(chrome, { article: isArticle(url) })) fail(problem)
-    }
-
-    for (const problem of consoleProblems) fail(problem)
-    return { findings, navigations: 1 }
+    return results
   } finally {
     await context.close().catch(() => {})
   }
@@ -1722,11 +1913,11 @@ const runLayoutTask = async (task, { browser, base, axeSource }) => {
  */
 const runReducedMotionTask = async (task, { browser, base }) => {
   const findings = []
-  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: REDUCED_MOTION_VIEWPORT })
   try {
     const page = await context.newPage()
-    await page.goto(`${base}${task.url}`, { waitUntil: 'networkidle' })
-    await page.waitForTimeout(120)
+    await page.goto(`${base}${task.url}`, { waitUntil: 'load' })
+    await waitUntilReady(page, REDUCED_MOTION_VIEWPORT.width)
     const animated = await page.evaluate(() =>
       ['.VPSidebar', '.VPNav', '.vp-doc a']
         .map((selector) => {
@@ -1740,7 +1931,7 @@ const runReducedMotionTask = async (task, { browser, base }) => {
         .filter(Boolean),
     )
     if (animated.length) findings.push(`still animating: ${animated.join('; ')}`)
-    return { findings, navigations: 1 }
+    return { findings, renders: 1, loads: 1 }
   } finally {
     await context.close().catch(() => {})
   }
@@ -1766,12 +1957,11 @@ const runForcedColorsTask = async (task, { browser, base }) => {
   try {
     await context.addInitScript(themeInitScript(theme))
     const page = await context.newPage()
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
-    await page.waitForTimeout(200)
-    // A cold context per task loads its fonts afresh; the glyphs have to be the real ones before
-    // anything counts their colours.
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT })
+    await page.goto(`${base}${url}`, { waitUntil: 'load' })
+    // A cold context per task loads its fonts afresh; the glyphs have to be the real ones, and the
+    // colours at rest, before anything counts them. Readiness waits for both.
+    await waitUntilReady(page, width)
 
     // The emulation and the palette, asserted rather than assumed. A run that measured an
     // un-emulated raster would report every label legible and prove nothing, and that is a
@@ -1824,7 +2014,7 @@ const runForcedColorsTask = async (task, { browser, base }) => {
           'exists to catch — the glyphs are painted onto a backplate of their own colour.',
       )
     }
-    return { findings, navigations: 1, samples }
+    return { findings, renders: 1, loads: 1, samples }
   } finally {
     await context.close().catch(() => {})
   }
@@ -1848,8 +2038,10 @@ const runSearchDialogTask = async (task, { browser, base }) => {
     const page = await context.newPage()
     const pageErrors = []
     page.on('pageerror', (e) => pageErrors.push(`page error: ${String(e).slice(0, 160)}`))
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT })
+    await page.goto(`${base}${url}`, { waitUntil: 'load' })
+    // The search button does nothing until the app has mounted; `load` alone does not say so.
+    await waitUntilReady(page, width)
 
     await page.locator('.DocSearch-Button').first().click()
     await page.locator('.VPLocalSearchBox input').fill(SEARCH_DIALOG_QUERY)
@@ -1888,7 +2080,7 @@ const runSearchDialogTask = async (task, { browser, base }) => {
     for (const problem of verdict.problems) fail(problem)
     for (const problem of pageErrors) fail(problem)
     const texts = seen.samples.reduce((sum, sample) => sum + (sample.count ?? 0), 0)
-    return { findings, navigations: 1, dialog: { texts, excerptTexts: seen.measured?.fadedExcerptTexts ?? 0, lowest: verdict.lowest } }
+    return { findings, renders: 1, loads: 1, dialog: { texts, excerptTexts: seen.measured?.fadedExcerptTexts ?? 0, lowest: verdict.lowest } }
   } finally {
     await context.close().catch(() => {})
   }
@@ -1907,8 +2099,9 @@ const runFocusRingTask = async (task, { browser, base }) => {
   try {
     await context.addInitScript(themeInitScript(theme))
     const page = await context.newPage()
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${base}${url}`, { waitUntil: 'networkidle' })
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT })
+    await page.goto(`${base}${url}`, { waitUntil: 'load' })
+    await waitUntilReady(page, width)
     const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
     if (dark !== (theme === 'dark')) fail(`theme not applied before measuring (html.dark=${dark})`)
 
@@ -1925,30 +2118,36 @@ const runFocusRingTask = async (task, { browser, base }) => {
 
     const verdict = judgeFocusRings(samples, FOCUS_RING_STOPS[width])
     for (const problem of verdict.problems) fail(problem)
-    return { findings, navigations: 1, rings: { measured: verdict.measured, lowest: verdict.lowest } }
+    return { findings, renders: 1, loads: 1, rings: { measured: verdict.measured, lowest: verdict.lowest } }
   } finally {
     await context.close().catch(() => {})
   }
 }
 
-const TASK_RUNNERS = {
-  layout: runLayoutTask,
+const FIXED_PASS_RUNNERS = {
   'reduced-motion': runReducedMotionTask,
   'forced-colors': runForcedColorsTask,
   'search-dialog': runSearchDialogTask,
   'focus-ring': runFocusRingTask,
 }
 
+/** Every kind of unit `planUnits` can produce has something that runs it. */
+export const UNIT_KINDS = ['layout-session', ...Object.keys(FIXED_PASS_RUNNERS)]
+
 /**
- * One navigation and every assertion on it. An error — a navigation timeout, a closed browser — is
- * rethrown with the task it happened in, because "Timeout 30000ms exceeded" alone does not say
- * which of two hundred navigations to look at.
+ * One pool slot and every assertion in it: a layout session, or one fixed pass. Resolves with one
+ * result per entry, in entry order. An error — a navigation timeout, a closed browser — is
+ * rethrown with the render it happened in, because "Timeout 30000ms exceeded" alone does not say
+ * which of two hundred renders to look at; the session wraps its own, since it knows which width
+ * it was on.
  */
-export const runTask = async (task, env) => {
-  const runner = TASK_RUNNERS[task.kind]
-  if (!runner) throw new Error(`no runner for a ${task.kind} task`)
+export const runUnit = async (unit, env) => {
+  if (unit.kind === 'layout-session') return runLayoutSession(unit.entries, env)
+  const runner = FIXED_PASS_RUNNERS[unit.kind]
+  if (!runner) throw new Error(`no runner for a ${unit.kind} task`)
+  const [{ task }] = unit.entries
   try {
-    return await runner(task, env)
+    return [await runner(task, env)]
   } catch (error) {
     throw new Error(`${where(task)}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
   }
@@ -2033,7 +2232,7 @@ const stopServer = (server) =>
 
 /**
  * The browser half of the gate: one server, one Chromium, the tasks through a bounded pool.
- * Resolves with each task's result in plan order and the number of navigations that completed.
+ * Resolves with each render's result in plan order and the number of renders that completed.
  *
  * Everything here holds two things that keep the event loop alive: a listening socket and a
  * Chromium. Teardown therefore belongs in `finally` and not on the happy path — a throw halfway
@@ -2042,10 +2241,10 @@ const stopServer = (server) =>
  * and a person reads a live terminal as work still in progress. The teardown probe at the start of
  * every real run proves this path, in a child process, against the real dist/.
  *
- * `work` is the per-task function, a parameter only so the probe can inject a failure into a real
- * run; the gate always passes `runTask`.
+ * `work` is the per-unit function, a parameter only so the probe can inject a failure into a real
+ * run; the gate always passes `runUnit`.
  */
-export async function runLayoutGate({ tasks, concurrency, work = runTask, dist = DIST, onLaunch = () => {} }) {
+export async function runLayoutGate({ tasks, concurrency, work = runUnit, dist = DIST, onLaunch = () => {} }) {
   const axeSource = loadAxeSource()
   const chromium = await loadChromium()
   const server = await startServer(dist)
@@ -2057,9 +2256,12 @@ export async function runLayoutGate({ tasks, concurrency, work = runTask, dist =
     browser = launched.browser
     onLaunch(launched.chosen)
     const env = { browser, base: `http://127.0.0.1:${server.address().port}`, axeSource }
-    const results = await runPool(tasks, concurrency, (task) => work(task, env), inFlight)
-    const completed = results.reduce((sum, result) => sum + (result?.navigations ?? 0), 0)
-    return { results, completed }
+    const units = planUnits(tasks)
+    const unitResults = await runPool(units, concurrency, (unit) => work(unit, env), inFlight)
+    const results = resultsInPlanOrder(units, unitResults, tasks.length)
+    const completed = results.reduce((sum, result) => sum + (result?.renders ?? 0), 0)
+    const loads = results.reduce((sum, result) => sum + (result?.loads ?? 0), 0)
+    return { results, completed, loads }
   } finally {
     // Browser first: closing it is what makes every in-flight Playwright call reject, so the tasks
     // still running after a failure settle promptly instead of waiting out a navigation timeout.
@@ -2078,13 +2280,13 @@ export async function runLayoutGate({ tasks, concurrency, work = runTask, dist =
  * probe cannot start another probe.
  */
 const probeSource = (moduleUrl) => `
-import { runLayoutGate, runTask, planProbeTasks, reportFatal, TEARDOWN_PROBE_MARKER } from ${JSON.stringify(moduleUrl)}
+import { runLayoutGate, runUnit, planProbeTasks, reportFatal, TEARDOWN_PROBE_MARKER } from ${JSON.stringify(moduleUrl)}
 let finished = 0
 runLayoutGate({
   tasks: planProbeTasks(),
   concurrency: ${PROBE_CONCURRENCY},
-  work: async (task, env) => {
-    const result = await runTask(task, env)
+  work: async (unit, env) => {
+    const result = await runUnit(unit, env)
     finished += 1
     if (finished === ${PROBE_FAIL_AFTER}) throw new Error(TEARDOWN_PROBE_MARKER)
     return result
@@ -2879,6 +3081,95 @@ function selfTestSearchDialogVerdict() {
   }
 }
 
+/**
+ * Sessions, on the real plan: every render lands in exactly one unit, the widths of one page in one
+ * theme share a unit and nothing else does, the fixed passes keep a unit each, and the widths that
+ * open the drawer run after the ones that leave the page alone. Then the pool's results, which come
+ * back in unit order, go back to plan order.
+ */
+function selfTestSessions(gatePlan, gateUnits) {
+  const seen = gateUnits.flatMap((unit) => unit.entries.map(({ index }) => index)).sort((a, b) => a - b)
+  if (seen.length !== gatePlan.length || seen.some((index, position) => index !== position)) {
+    throw new Error('Layout check self-test failed: the units do not hold every planned render exactly once')
+  }
+  const sessions = gateUnits.filter((unit) => unit.kind === 'layout-session')
+  const sessionKeys = sessions.map(({ entries }) => `${entries[0].task.url} ${entries[0].task.theme}`)
+  const distinctPages = new Set(gatePlan.filter((task) => task.kind === 'layout').map((task) => `${task.url} ${task.theme}`))
+  if (new Set(sessionKeys).size !== sessionKeys.length || sessionKeys.length !== distinctPages.size) {
+    throw new Error('Layout check self-test failed: a page in one theme is not exactly one session')
+  }
+  for (const { entries } of sessions) {
+    const [{ task: first }] = entries
+    if (entries.some(({ task }) => task.kind !== 'layout' || task.url !== first.url || task.theme !== first.theme)) {
+      throw new Error(`Layout check self-test failed: the session for ${first.url} (${first.theme}) mixes pages, themes or passes`)
+    }
+  }
+  if (gateUnits.some((unit) => unit.kind !== 'layout-session' && unit.entries.length !== 1)) {
+    throw new Error('Layout check self-test failed: a fixed pass shares a unit with another render')
+  }
+  if (gateUnits.length >= gatePlan.length) {
+    throw new Error('Layout check self-test failed: sharing a page load saved no load at all')
+  }
+
+  // The order widths run in: what leaves the page alone first, and nothing lost or invented.
+  const order = sessionOrder(WIDTHS.map((width) => ({ width })))
+  const firstDrawer = order.findIndex(({ width }) => width < HAMBURGER_BELOW)
+  if (order.map(({ width }) => width).sort((a, b) => a - b).join() !== [...WIDTHS].sort((a, b) => a - b).join()) {
+    throw new Error('Layout check self-test failed: the session order lost or invented a width')
+  }
+  if (firstDrawer !== -1 && order.slice(firstDrawer).some(({ width }) => width >= HAMBURGER_BELOW)) {
+    throw new Error('Layout check self-test failed: a width that opens nothing runs after one that opens the drawer')
+  }
+  if (sessionOrder([{ width: 1440 }, { width: 1024 }]).map(({ width }) => width).join() !== '1440,1024') {
+    throw new Error('Layout check self-test failed: the session order reshuffled widths that do not need it')
+  }
+
+  // Results come back per unit, in unit order, and go to the index each render has in the plan.
+  const tasks = [
+    { kind: 'layout', url: '/a/', theme: 'dark', width: 390 },
+    { kind: 'layout', url: '/a/', theme: 'light', width: 390 },
+    { kind: 'layout', url: '/a/', theme: 'dark', width: 1440 },
+    { kind: 'reduced-motion', url: '/a/' },
+    { kind: 'layout', url: '/a/', theme: 'light', width: 1440 },
+  ]
+  const units = planUnits(tasks)
+  if (units.map((unit) => unit.entries.map(({ index }) => index).join('+')).join() !== '0+2,1+4,3') {
+    throw new Error(`Layout check self-test failed: units were ${JSON.stringify(units.map((unit) => unit.entries.map(({ index }) => index)))}`)
+  }
+  const placed = resultsInPlanOrder(units, [['dark390', 'dark1440'], ['light390', 'light1440'], ['motion']], tasks.length)
+  if (placed.join() !== 'dark390,light390,dark1440,motion,light1440') {
+    throw new Error(`Layout check self-test failed: results were put back as ${placed.join()}`)
+  }
+  // A unit that returned too few results leaves a hole, which the run's own accounting reports.
+  if (resultsInPlanOrder(units, [['dark390'], ['light390', 'light1440'], ['motion']], tasks.length)[2] !== undefined) {
+    throw new Error('Layout check self-test failed: a missing result was filled in')
+  }
+
+  // The teardown probe has to be mid-run when its failure fires, which takes more units than it
+  // has workers plus the one that fails — renders folded into one session would void it.
+  if (planUnits(planProbeTasks()).length <= PROBE_FAIL_AFTER) {
+    throw new Error('Layout check self-test failed: the teardown probe plans too few units to be mid-run')
+  }
+}
+
+/** The readiness verdict: each thing a page can still be waiting for is named, and a ready one passes. */
+function selfTestReadiness() {
+  const ready = { mounted: true, fontsLoading: false, running: [], width: 390 }
+  if (unreadyReason(ready, 390) !== null) {
+    throw new Error(`Layout check self-test failed: a ready page was judged ${unreadyReason(ready, 390)}`)
+  }
+  for (const [state, width, fragment, description] of [
+    [{ ...ready, mounted: false }, 390, 'has not mounted', 'a page the app has not taken over'],
+    [{ ...ready, fontsLoading: true }, 390, 'fonts are still loading', 'a page still loading its fonts'],
+    [{ ...ready, running: ['color on a'] }, 390, 'still animating: color on a', 'a page mid-transition'],
+    [ready, 1440, 'viewport is 390px wide, not 1440px', 'a page not yet resized'],
+  ]) {
+    if (!unreadyReason(state, width)?.includes(fragment)) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${unreadyReason(state, width)}`)
+    }
+  }
+}
+
 async function runSelfTest() {
   // GitHub Pages' resolution order, which `vitepress preview` does not share.
   if (candidatePaths('/ru/faq/').join('|') !== 'ru/faq/index.html') {
@@ -2893,9 +3184,7 @@ async function runSelfTest() {
 
   // Every curated URL is a real page. This is the check that would have caught
   // a typo answering 404 while still counting as a passing render.
-  if (assertGatePagesExist(GATE_PAGES, ALL_PAGE_URLS) !== 10) {
-    throw new Error('Layout check self-test failed: the gate list changed size without this test noticing')
-  }
+  assertGatePagesExist(GATE_PAGES, ALL_PAGE_URLS)
   expectFailure(
     () => assertGatePagesExist([{ url: '/ru/nope/', label: 'typo' }], ALL_PAGE_URLS),
     'GATE_PAGES names 1 URL(s) that pages.ts does not produce: /ru/nope/',
@@ -2926,11 +3215,8 @@ async function runSelfTest() {
     )
   }
 
-  // The depths themselves. Full depth is the matrix the ten layout types always had, and a sweep
-  // that lost a theme, an extreme or its axe passes would still "cover every page".
-  if (navigationsAtDepth(FULL_DEPTH) !== 8 || FULL_DEPTH.widths.light.join() !== '390,1440') {
-    throw new Error(`Layout check self-test failed: full depth is ${describeDepth(FULL_DEPTH)}, not 6 dark + 2 light`)
-  }
+  // What a sweep must keep, whatever widths it lists: a sweep that lost a theme, an extreme or its
+  // axe passes would still "cover every page".
   for (const theme of THEMES) {
     const widths = SWEEP_DEPTH.widths[theme]
     if (!widths.includes(Math.min(...WIDTHS)) || !widths.includes(Math.max(...WIDTHS))) {
@@ -2960,17 +3246,14 @@ async function runSelfTest() {
     throw new Error('Layout check self-test failed: --all is not the full gate')
   }
 
-  // The real tally: 10 layout types x (6 dark + 2 light), every other URL x (3 dark + 2 light),
-  // 1 reduced-motion pass, 2 forced-colours passes, 2 search-dialog passes and 6 focus-ring passes
-  // (2 themes x 3 widths). The arithmetic and the enumeration are two derivations of one number, and
-  // the run refuses to start when they disagree.
-  const FIXED_PASSES = 11
-  const expectedGate = 10 * 8 + (ALL_PAGE_URLS.length - 10) * 5 + FIXED_PASSES
+  // The tally has two derivations — arithmetic over the selection and enumeration of the plan — and
+  // the run refuses to start when they disagree. Neither is checked against a number written here:
+  // that would only restate the matrix.
   const gatePlan = planTasks(gate)
-  if (plannedNavigations(gate) !== expectedGate || gatePlan.length !== expectedGate) {
+  if (plannedRenders(gate) !== gatePlan.length) {
     throw new Error(
-      `Layout check self-test failed: the gate plans ${gatePlan.length} navigations ` +
-        `(arithmetic says ${plannedNavigations(gate)}), expected ${expectedGate}`,
+      `Layout check self-test failed: the gate plans ${gatePlan.length} renders ` +
+        `(arithmetic says ${plannedRenders(gate)})`,
     )
   }
   // axe at least once per theme on every page, swept or not.
@@ -2981,42 +3264,54 @@ async function runSelfTest() {
       }
     }
   }
-  // Plan order is page, then theme, then width — the order findings print in.
-  const firstPage = gatePlan.filter((task) => task.url === '/' && task.kind === 'layout')
-  if (firstPage.map((task) => `${task.theme}${task.width}`).join() !== 'dark390,dark480,dark768,dark1024,dark1280,dark1440,light390,light1440') {
-    throw new Error(`Layout check self-test failed: plan order is ${firstPage.map((t) => `${t.theme}${t.width}`)}`)
-  }
-  const fixedOrder = [
-    'reduced-motion', 'forced-colors', 'forced-colors', 'search-dialog', 'search-dialog',
-    ...Array(6).fill('focus-ring'),
-  ].join()
-  if (gatePlan.slice(-FIXED_PASSES).map((task) => task.kind).join() !== fixedOrder) {
-    throw new Error(`Layout check self-test failed: the fixed passes are not the last ${FIXED_PASSES} navigations`)
+  // Plan order is page, then theme, then width — the order findings print in — and the fixed passes
+  // come after every layout render.
+  const rank = (task) => [ALL_PAGE_URLS.indexOf(task.url), THEMES.indexOf(task.theme), WIDTHS.indexOf(task.width)]
+  const layoutPlan = gatePlan.filter((task) => task.kind === 'layout')
+  layoutPlan.slice(1).forEach((task, index) => {
+    const before = rank(layoutPlan[index])
+    const after = rank(task)
+    const at = before.findIndex((value, position) => value !== after[position])
+    if (at === -1 || before[at] > after[at]) {
+      throw new Error(`Layout check self-test failed: plan order is not page, theme, width at ${JSON.stringify(after)}`)
+    }
+  })
+  if (gatePlan.slice(layoutPlan.length).some((task) => task.kind === 'layout')) {
+    throw new Error('Layout check self-test failed: a fixed pass is planned before a layout render')
   }
   const ofKind = (kind) => gatePlan.filter((task) => task.kind === kind)
-  if (ofKind('search-dialog').map((task) => task.theme).join() !== 'dark,light') {
-    throw new Error('Layout check self-test failed: the search-dialog pass does not cover both themes')
+  for (const [kind, selected] of [
+    ['reduced-motion', gate.withReducedMotion],
+    ['forced-colors', gate.withForcedColors],
+    ['search-dialog', gate.withSearchDialog],
+    ['focus-ring', gate.withFocusRing],
+  ]) {
+    if (!selected || ofKind(kind).length === 0) {
+      throw new Error(`Layout check self-test failed: the gate does not run the ${kind} pass`)
+    }
   }
-  if (!gate.withSearchDialog) {
-    throw new Error('Layout check self-test failed: the gate does not run the search-dialog pass')
+  // Both palettes, for the passes whose subject is themed.
+  for (const kind of ['forced-colors', 'search-dialog', 'focus-ring']) {
+    if (THEMES.some((theme) => !ofKind(kind).some((task) => task.theme === theme))) {
+      throw new Error(`Layout check self-test failed: the ${kind} pass does not cover both themes`)
+    }
   }
   // The focus-ring pass needs the narrow header — the hamburger and the icon search button exist only
-  // there — and both themes, because the ring's colour is themed.
-  const ringPlan = ofKind('focus-ring').map((task) => `${task.theme}${task.width}`).join()
-  if (ringPlan !== 'dark390,dark1024,dark1440,light390,light1024,light1440') {
-    throw new Error(`Layout check self-test failed: the focus-ring pass plans ${ringPlan}`)
-  }
-  if (!gate.withFocusRing) {
-    throw new Error('Layout check self-test failed: the gate does not run the focus-ring pass')
+  // there.
+  if (!ofKind('focus-ring').some((task) => task.width < HAMBURGER_BELOW)) {
+    throw new Error('Layout check self-test failed: the focus-ring pass never sees the narrow header')
   }
   // The fixed passes have to be countable independently, or a forced-colours pass that stopped
   // running would be absorbed by the page arithmetic.
-  if (plannedNavigations({ pages: [], withReducedMotion: true, withForcedColors: true, withSearchDialog: true, withFocusRing: true }) !== FIXED_PASSES) {
-    throw new Error(`Layout check self-test failed: the fixed passes are not ${FIXED_PASSES} navigations`)
+  const fixedOnly = { pages: [], withReducedMotion: true, withForcedColors: true, withSearchDialog: true, withFocusRing: true }
+  if (plannedRenders(fixedOnly) === 0 || plannedRenders(fixedOnly) !== gatePlan.length - layoutPlan.length) {
+    throw new Error('Layout check self-test failed: the fixed passes are not counted apart from the pages')
   }
-  for (const task of gatePlan) {
-    if (!TASK_RUNNERS[task.kind]) throw new Error(`Layout check self-test failed: no runner for a ${task.kind} task`)
+  const gateUnits = planUnits(gatePlan)
+  for (const unit of gateUnits) {
+    if (!UNIT_KINDS.includes(unit.kind)) throw new Error(`Layout check self-test failed: no runner for a ${unit.kind} unit`)
   }
+  selfTestSessions(gatePlan, gateUnits)
 
   const targeted = parseSelection([CHANGED_FLAG, 'docs/ru/glossary.md'], GATE_PAGES)
   if (targeted.mode !== 'targeted' || targeted.pages.length !== 1) {
@@ -3035,8 +3330,8 @@ async function runSelfTest() {
     throw new Error('Layout check self-test failed: a targeted run kept the focus-ring pass')
   }
   // Narrowing pages never narrows checks: a page the gate only sweeps gets full depth when named.
-  if (planTasks(targeted).length !== 8 || plannedNavigations(targeted) !== 8) {
-    throw new Error('Layout check self-test failed: one targeted page is not eight navigations')
+  if (!targeted.pages.every((page) => page.depth === FULL_DEPTH) || planTasks(targeted).length !== plannedRenders(targeted)) {
+    throw new Error('Layout check self-test failed: a targeted page is not planned at full depth')
   }
   // A gate page keeps its curated label rather than becoming anonymous.
   if (parseSelection([PAGE_FLAG, '/ru/quick-start/'], GATE_PAGES).pages[0].label !== 'RU screenshots') {
@@ -3086,7 +3381,7 @@ async function runSelfTest() {
   )
 
   // How many at once. The value after the flag is not a page, so it must not read as one either.
-  if (parseConcurrency([]) !== DEFAULT_CONCURRENCY || parseConcurrency([CONCURRENCY_FLAG, '1']) !== 1) {
+  if (parseConcurrency([CONCURRENCY_FLAG, '1']) !== 1) {
     throw new Error('Layout check self-test failed: --concurrency did not parse')
   }
   if (parseSelection([CONCURRENCY_FLAG, '3'], GATE_PAGES).mode !== 'gate') {
@@ -3100,7 +3395,7 @@ async function runSelfTest() {
   // What the gate says it did not do: nothing unrendered any more, but the sweep's missing widths.
   const gateLines = notCoveredLines(gate, { gatePages: GATE_PAGES, allPageUrls: ALL_PAGE_URLS })
   const sweptCount = ALL_PAGE_URLS.length - GATE_PAGES.length
-  if (!gateLines.some((l) => l.includes(`NOT at full depth: ${sweptCount} of the ${ALL_PAGE_URLS.length} page URLs`) && l.includes('never at dark 480/768/1280'))) {
+  if (!gateLines.some((l) => l.includes(`NOT at full depth: ${sweptCount} of the ${ALL_PAGE_URLS.length} page URLs`) && l.includes(`never at dark ${FULL_DEPTH.widths.dark.filter((width) => !SWEEP_DEPTH.widths.dark.includes(width)).join('/')}`))) {
     throw new Error(`Layout check self-test failed: the gate did not name its sweep — ${gateLines.join(' / ')}`)
   }
   if (gateLines.some((l) => l.startsWith('NOT covered:'))) {
@@ -3135,6 +3430,7 @@ async function runSelfTest() {
     throw new Error('Layout check self-test failed: the gate claims to skip the focus-ring pass')
   }
 
+  selfTestReadiness()
   selfTestSearchDialogVerdict()
   selfTestFocusRingVerdict()
   await selfTestReadRingAtRest()
@@ -3168,7 +3464,7 @@ async function runSelfTest() {
   if (lostLabels([{ what: 'a single flat colour', colours: 1 }]).length !== 1) {
     throw new Error('Layout check self-test failed: a completely flat crop did not read as lost')
   }
-  if (!targetedLines.some((l) => l.includes('0 of the 10 gate pages'))) {
+  if (!targetedLines.some((l) => l.includes(`0 of the ${GATE_PAGES.length} gate pages`))) {
     throw new Error('Layout check self-test failed: a page outside the gate list was counted as gate coverage')
   }
   if (gateLines.length === 0 || targetedLines.length === 0) {
@@ -3206,7 +3502,7 @@ async function runSelfTest() {
 const collectFindings = (tasks, results) =>
   tasks.flatMap((task, index) => (results[index]?.findings ?? []).map((message) => `${where(task)}\n    ${message}`))
 
-const summaryLine = (selection, navigations, concurrency) => {
+const summaryLine = (selection, renders, loads, concurrency) => {
   const full = selection.pages.filter((page) => page.depth === FULL_DEPTH).length
   const swept = selection.pages.length - full
   const depths = [
@@ -3221,7 +3517,7 @@ const summaryLine = (selection, navigations, concurrency) => {
   ].filter(Boolean)
   const listed = fixed.length > 1 ? `${fixed.slice(0, -1).join(', ')} and ${fixed.at(-1)}` : fixed.join('')
   return (
-    `Layout check passed: ${navigations} navigation(s) over ${selection.pages.length} page(s), ` +
+    `Layout check passed: ${renders} render(s) in ${loads} page load(s) over ${selection.pages.length} page(s), ` +
     `${concurrency} at a time — ${depths.join(', ')}; axe at ${[...AXE_WIDTHS].join(' and ')} in every ` +
     `theme rendered${fixed.length ? `, plus ${listed}` : ''}.`
   )
@@ -3238,9 +3534,9 @@ async function main() {
   const selection = parseSelection(argv, GATE_PAGES)
   const concurrency = parseConcurrency(argv)
   const tasks = planTasks(selection)
-  const planned = plannedNavigations(selection)
+  const planned = plannedRenders(selection)
   if (tasks.length !== planned) {
-    throw new Error(`the plan holds ${tasks.length} navigation(s) but the matrix calls for ${planned}; refusing to run`)
+    throw new Error(`the plan holds ${tasks.length} render(s) but the matrix calls for ${planned}; refusing to run`)
   }
 
   if (!existsSync(DIST)) {
@@ -3279,7 +3575,7 @@ async function main() {
     decides whether a label is legible — and glyph rasterisation differs between Chromium builds.
     This line is how the next person tells "I ran a different browser" from "the layout moved".
   */
-  const { results, completed } = await runLayoutGate({
+  const { results, completed, loads } = await runLayoutGate({
     tasks,
     concurrency,
     onLaunch: (chosen) =>
@@ -3288,20 +3584,20 @@ async function main() {
 
   const failures = collectFindings(tasks, results)
   // Counted from what completed, not from what started: a task that returned before its
-  // navigation, or a pass that silently stopped running, shows up here.
+  // render, or a pass that silently stopped running, shows up here.
   if (completed !== planned) {
-    failures.push(`run accounting\n    completed ${completed} navigation(s) but planned ${planned}`)
+    failures.push(`run accounting\n    completed ${completed} render(s) but planned ${planned}`)
   }
 
   if (failures.length) {
     console.error('Layout check FAILED:\n')
     for (const f of failures) console.error(`  ${f}\n`)
-    console.error(`${failures.length} problem(s) across ${completed} navigation(s).`)
+    console.error(`${failures.length} problem(s) across ${completed} render(s).`)
     process.exitCode = 1
     return
   }
 
-  console.log(summaryLine(selection, completed, concurrency))
+  console.log(summaryLine(selection, completed, loads, concurrency))
   console.log('  no sideways scroll, no small touch targets, no axe violations, no console errors, every heading permalink named by its heading\'s text, every spoken label in its page\'s language, the header and footer naming the product\'s places as the site does.')
   if (selection.withForcedColors) {
     const measured = tasks

@@ -65,7 +65,7 @@ Needs a built dist/, and for the layout check a real Chromium. Tens of seconds, 
 | Script | What it covers | Cost |
 | --- | --- | --- |
 | `check:urls` | every live URL, including the legacy .html redirect stubs, is backed by a file in dist/ | ~0.15 s, once dist exists |
-| `check:layout` | a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits | ~39 s, once dist exists — most of the build |
+| `check:layout` | a real browser over every page URL in dist/, eight page sessions at a time (the widths of one page in one theme share one page load, reloaded only when a width opened the mobile drawer): the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits | ~39 s, once dist exists — most of the build |
 | `build` | lint, the VitePress build with its dead-link check, the redirect stubs, check:urls and check:layout — the gate | ~42 s |
 
 #### Local only
@@ -76,7 +76,7 @@ Reaches outside this checkout — into ../antidrain_site, or into a browser driv
 | --- | --- | --- |
 | `tokens:check` | the vendored token block against ../antidrain_site, byte for byte. ANTIDRAIN_SITE overrides the path | ~0.1 s |
 | `screenshots` | regenerates every UI screenshot by driving the site's own dev server, and records what each frame rendered in docs/.vitepress/screenshots/manifest.json. Replaces the committed frames only after every frame and the budget pass, and rolls the replacement back if a step of it fails | not measured |
-| `screenshots:check` | renders the same flow against the site's dev server and fails when a frame's text, elements, geometry or key styles no longer match the manifest, or an image no longer matches its recorded hash. Writes nothing | not measured |
+| `screenshots:check` | renders the same flow against the site's dev server and fails when a frame's text, elements, key styles or geometry (a box more than 2px off; 1–2px is only a warning) no longer match the manifest, or an image no longer matches its recorded hash. Writes nothing | not measured |
 | `og-image` | regenerates docs/public/og-image.jpg from tokens.css and the wordmark, in a browser, offline | not measured |
 
 #### Manual
@@ -116,7 +116,7 @@ any idea how old it is, so a plan that skips the build is a plan that passes aga
 version of the site.
 
 `check:layout` also proves its own teardown before it measures anything: a child process runs real
-navigations over `dist/`, one of them throws with Chromium and the server both up, and the child has
+page sessions over `dist/`, one of them throws with Chromium and the server both up, and the child has
 to exit non-zero on its own within 30 seconds. That probe is part of every real run, targeted or
 not, because the failure it guards — a gate that hangs instead of failing — would stall CI until its
 timeout. It needs a browser, so it lives in the real run and not in the `--self-test`, which proves

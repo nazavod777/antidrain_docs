@@ -162,7 +162,7 @@ export const SCRIPTS = [
     selfTests: true,
     inBuild: true,
     implements: "docs/.vitepress/scripts/check-layout.mjs",
-    covers: "a real browser over every page URL in dist/, eight navigations at a time: the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits",
+    covers: "a real browser over every page URL in dist/, eight page sessions at a time (the widths of one page in one theme share one page load, reloaded only when a width opened the mobile drawer): the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits",
     cost: "~39 s, once dist exists — most of the build",
   },
   {
@@ -194,7 +194,7 @@ export const SCRIPTS = [
     tier: "local",
     selfTests: true,
     implements: "docs/.vitepress/scripts/shoot-screenshots.mjs",
-    covers: "renders the same flow against the site's dev server and fails when a frame's text, elements, geometry or key styles no longer match the manifest, or an image no longer matches its recorded hash. Writes nothing",
+    covers: "renders the same flow against the site's dev server and fails when a frame's text, elements, key styles or geometry (a box more than 2px off; 1–2px is only a warning) no longer match the manifest, or an image no longer matches its recorded hash. Writes nothing",
     cost: null,
   },
   {

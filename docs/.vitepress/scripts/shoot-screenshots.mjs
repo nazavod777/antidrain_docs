@@ -57,6 +57,7 @@ import {
   MANIFEST_VERSION,
   STYLE_PROPERTIES,
   auditManifest,
+  auditManifestDetailed,
   collectFingerprint,
   hashBytes,
   missingFrames,
@@ -863,13 +864,17 @@ async function publish(staging, rendered) {
 }
 
 function reportCheck(rendered) {
-  const failures = auditManifest({
+  const { failures, warnings } = auditManifestDetailed({
     manifest: readManifest(),
     images: readCommittedImages(),
     rendered,
     expected: EXPECTED_FRAMES,
     langs: LANGS,
   })
+  if (warnings.length) {
+    console.warn('\nSmall geometry drift, not a failure — look at these frames when you next open them:')
+    for (const warning of warnings) console.warn(`  ${warning}`)
+  }
   if (failures.length) {
     console.error('\nThe committed screenshots no longer match the site:')
     for (const failure of failures) console.error(`  ${failure}`)
@@ -877,7 +882,7 @@ function reportCheck(rendered) {
     process.exitCode = 1
     return
   }
-  console.log(`\nAll ${EXPECTED_FRAMES.length * LANGS.length} committed frames still match what the site renders.`)
+  console.log(`\nAll ${EXPECTED_FRAMES.length * LANGS.length} committed frames still match what the site renders${warnings.length ? `, with ${warnings.length} geometry warning(s) above` : ''}.`)
 }
 
 async function main() {
