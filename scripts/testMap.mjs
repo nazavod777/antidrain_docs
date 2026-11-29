@@ -102,7 +102,7 @@ export const SCRIPTS = [
       "docs/.vitepress/theme/light.css",
       "docs/.vitepress/theme/vp-bridge.css",
     ],
-    covers: "every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css",
+    covers: "every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css; and light.css held to the site's Light palette vendored in tokens.css, at rest and under prefers-contrast; and the forced-colours map held to win the cascade (specificity, then source order) in every state of the document element, for the vendored site rule and for light.css, and each winning forced value held to the canonical map's own (an override painting Canvas on Canvas fails)",
     cost: "~0.1 s",
   },
   {

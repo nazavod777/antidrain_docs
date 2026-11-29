@@ -180,15 +180,16 @@
   --vp-local-search-result-selected-bg: var(--color-bg-card-hover);
   /* The selected result is marked by this border, so it is a control
      boundary and needs 3:1 — the translucent accent-border was 1.4:1 on the
-     light dialog. The same text-weight teal every accent boundary here uses. */
+     light dialog. The same text-weight jade every accent boundary here uses. */
   --vp-local-search-result-selected-border: var(--color-accent-text);
   --vp-local-search-highlight-bg: var(--color-accent);
   --vp-local-search-highlight-text: var(--color-text-on-accent);
 
   /* --- buttons -------------------------------------------------------
      Accent-filled buttons carry an accent-text border so the control
-     boundary clears 3:1 independently of the fill — required in light
-     mode, harmless in dark. */
+     boundary clears 3:1 independently of the fill. Variant C's fills clear
+     it on their own in both themes; the border stays so the edge does not
+     depend on the fill (DESIGN_SYSTEM.md §4). */
   --vp-button-brand-bg: var(--color-accent);
   --vp-button-brand-text: var(--color-text-on-accent);
   --vp-button-brand-border: var(--color-accent-text);

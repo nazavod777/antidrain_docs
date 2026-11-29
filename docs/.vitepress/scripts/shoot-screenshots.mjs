@@ -756,11 +756,13 @@ async function renderAll(staging) {
         deviceScaleFactor: 1,
         acceptDownloads: true,
       })
-      // Language and mode are read from storage before first paint.
+      // Language, mode and theme are read from storage before first paint. The theme is pinned to the
+      // default rather than left unset, so a frame never depends on what a reader's machine chose.
       await context.addInitScript(
         `try {
            localStorage.setItem('antidrain.lang', '${lang}')
            localStorage.setItem('antidrain.mode', 'simple')
+           localStorage.setItem('antidrain.theme', 'dark')
          } catch {}`,
       )
       const page = await context.newPage()

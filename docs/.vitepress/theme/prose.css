@@ -475,7 +475,9 @@
    primary CTA rather than another nav item. Formula from .hero__button.
    VitePress gives the link `line-height: var(--vp-nav-height)`, which would
    stretch the fill over the full 66px bar, so the height is reset here and the
-   button is centred inside the bar instead. */
+   button is centred inside the bar instead. No glow on hover: the site's
+   surfaces are flat (Variant C, 28.11.2026) and .hero__button--primary:hover
+   changes only its fill, so this one does too. */
 .VPNavBarMenu .VPNavBarMenuLink {
   display: inline-flex;
   align-items: center;
@@ -491,14 +493,12 @@
   white-space: nowrap;
   transition:
     background var(--transition-base),
-    box-shadow var(--transition-base),
     transform var(--transition-fast);
 }
 
 .VPNavBarMenu .VPNavBarMenuLink:hover {
   background: var(--color-accent-hover);
   color: var(--color-text-on-accent);
-  box-shadow: 0 0 24px rgba(var(--color-accent-rgb), 0.25);
   transform: translateY(-1px);
 }
 

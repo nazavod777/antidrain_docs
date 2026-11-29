@@ -179,6 +179,7 @@ where it has one, the English is the site's too.
 | Code block, once copied | Copied | Скопировано | VitePress itself; the same as site `common.copied` |
 | Search key hints | enter, up arrow, down arrow, escape | клавиша Enter, стрелка вверх, стрелка вниз, клавиша Esc | docs |
 | EN/RU toggle | EN/RU: Switch language to Russian | EN/RU: Переключить язык на английский | site `lang.switchToRussian` / `lang.switchToEnglish`, behind the site toggle's `EN/RU: ` |
+| Theme switch, naming the theme a press switches to | Switch to light theme / Switch to dark theme | Включить светлую тему / Включить тёмную тему | site `theme.switchToLight` / `theme.switchToDark` |
 
 The heading permalink names the heading's rendered text, never its
 markdown source, so a pinned `{#old-anchor}` is not read aloud.

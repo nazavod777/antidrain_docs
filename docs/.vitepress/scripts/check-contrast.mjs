@@ -22,6 +22,21 @@
  * `:root:not(.dark)` block, which outranks `:root` on specificity whatever the source order. A light
  * value this file cannot measure stays in the light palette as what it is — it never falls back to
  * the dark value underneath it — and the pair that reads it fails with the raw value in the message.
+ *
+ * THE LIGHT PALETTE IS THE SITE'S. The site carries a Light theme of its own, keyed on
+ * `:root[data-theme='light']`, and tokens.css vendors it verbatim; VitePress never sets that
+ * attribute, so light.css re-states it on `:root:not(.dark)`. That copy is held here, not by
+ * `tokens:check`, because only this check runs in the fast loop and on CI: every custom property the
+ * vendored Light rule declares must be declared in light.css with the same value, and light.css may
+ * not re-value a site token the Light rule leaves alone — once for the resting rule, once for the
+ * `@media (prefers-contrast: more)` rule and once for the `@media (forced-colors: active)` map, which
+ * the site keys the same way. Without it a re-vendored Light palette would change nothing a reader
+ * sees, and nothing would say so.
+ *
+ * The two conditional rules are compared by what wins, not by what they say. The three rules have
+ * one specificity, so source order decides, and a conditional rule written above the resting one
+ * says the right thing and loses. Each is therefore read the way the cascade reads the file: the
+ * resting rule and every conditional rule that applies together, merged in source order.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -131,7 +146,7 @@ export const topLevelRules = (css, whence = 'css') => {
 }
 
 /** Custom-property declarations in one block body, last one wins. Whitespace runs collapse. */
-export const parseDeclarations = (body, whence = 'css') => {
+export const parseDeclarations = (body, whence = 'css', { rejectImportant = false } = {}) => {
   const out = {}
   let depth = 0
   let quote = null
@@ -141,7 +156,11 @@ export const parseDeclarations = (body, whence = 'css') => {
     if (colon === -1) return
     const name = text.slice(0, colon).trim()
     if (!name.startsWith('--')) return
-    out[name.slice(2)] = text.slice(colon + 1).trim().replace(/\s+/g, ' ')
+    const value = text.slice(colon + 1).trim().replace(/\s+/g, ' ')
+    if (rejectImportant && IMPORTANT_PRIORITY.test(value)) {
+      throw new Error(`${whence}: ${name} is declared \`!important\`, a priority the cascade check does not model; a palette rule wins by specificity and order only`)
+    }
+    out[name.slice(2)] = value
   }
   for (let i = 0; i < body.length; i++) {
     const ch = body[i]
@@ -436,17 +455,23 @@ export const assertContrast = ({ tokens }) => {
     check(`${themeName} on-accent ink on accent`, ink, color('accent'), BODY)
     check(`${themeName} on-accent ink on accent-hover`, ink, color('accent-hover'), BODY)
 
-    // Callout: the mono title sits on the -dim tint composed from the triplet, at the family's own
-    // alpha (the site's accent tint is 0.12 and its warning tint 0.09, so no shared value is right).
+    // Callout: the mono title sits on the family's -dim surface. The site writes it as a flat step of
+    // its own (Variant C), measured as it is; a tint composed from the triplet is still read, at the
+    // family's own alpha over the page, and must be composed from that family's triplet.
     const backdrop = color('bg-primary')
     for (const family of ['danger', 'warning', 'success', 'accent']) {
       const label = `${themeName} ${family} callout title on its dim tint`
+      const title = family === 'accent' ? accentText : color(`${family}-text`)
+      const flat = readColour(palette, `color-${family}-dim`)
+      if (flat.hex) {
+        check(label, title, flat, BODY)
+        continue
+      }
       const tint = readTint(palette, `color-${family}-dim`)
       if (!tint.error && tint.source !== `color-${family}-rgb`) {
         failures.push(`${label}: --color-${family}-dim is composed from --${tint.source}, not --color-${family}-rgb`)
         continue
       }
-      const title = family === 'accent' ? accentText : color(`${family}-text`)
       check(label, title, onTint(tint, backdrop), BODY)
     }
 
@@ -514,6 +539,383 @@ export const readThemePalettes = (sources) => {
   }
   return { dark, light }
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * light.css against the site's Light palette
+ * ---------------------------------------------------------------------------------------------- */
+
+/** How the site selects its Light palette, in the block tokens.css vendors. */
+const SITE_LIGHT_SELECTOR = ":root[data-theme='light']"
+/** The conditional palette the site keys the same way, and that light.css must re-state. */
+const CONTRAST_MORE = '@media (prefers-contrast: more)'
+/** The forced-colours map: keyed `:root, :root[data-theme]` in the vendored block, which Light cannot be. */
+const FORCED_COLORS = '@media (forced-colors: active)'
+const SITE_FORCED_SELECTOR = ':root'
+/**
+ * Where the vendored region of tokens.css ends — the marker `tokens:check` and INV-7 locate it by.
+ * Names declared below it are the docs' own, so light.css may give them a light value.
+ */
+const DEVIATION_MARKER = '/* ---------------------------------------------------------------------------'
+
+/**
+ * Every custom property the rules with `selector` declare inside the top-level `media` blocks of
+ * `css`, merged in source order, or null when no such block holds such a rule.
+ */
+export const readConditionalDeclarations = (css, media, selector, whence) => {
+  let found = false
+  const out = {}
+  for (const rule of topLevelRules(stripComments(css), whence)) {
+    if (rule.selector.replace(/\s+/gu, ' ') !== media) continue
+    for (const inner of topLevelRules(rule.body, `${whence} ${media}`)) {
+      if (!inner.selector.split(',').map((part) => part.trim()).includes(selector)) continue
+      found = true
+      Object.assign(out, parseDeclarations(inner.body, `${whence} ${media} ${selector}`))
+    }
+  }
+  return found ? out : null
+}
+
+/**
+ * The value each custom property ends up with when `selector`'s resting rules and its rules inside
+ * every media block in `medias` all apply: top-level rules merged in source order, last one wins, a
+ * media block counted at its own position in the file. This is the cascade for rules of one
+ * specificity, and it is what makes a conditional rule written above its resting rule visible.
+ */
+export const readEffectiveDeclarations = (css, medias, selector, whence) => {
+  const out = {}
+  const matches = (rule) => rule.selector.split(',').map((part) => part.trim()).includes(selector)
+  for (const rule of topLevelRules(stripComments(css), whence)) {
+    if (!rule.selector.startsWith('@')) {
+      if (matches(rule)) Object.assign(out, parseDeclarations(rule.body, `${whence} ${selector}`))
+    } else if (medias.includes(rule.selector.replace(/\s+/gu, ' '))) {
+      for (const inner of topLevelRules(rule.body, `${whence} ${rule.selector}`)) {
+        if (matches(inner)) Object.assign(out, parseDeclarations(inner.body, `${whence} ${rule.selector} ${selector}`))
+      }
+    }
+  }
+  return out
+}
+
+const pick = (declarations, names) => Object.fromEntries(names.filter((name) => name in declarations).map((name) => [name, declarations[name]]))
+
+/**
+ * Pure: how light.css's declarations for one condition differ from the site's for the same one.
+ * `site` is what the vendored Light rule declares, `docs` what light.css declares, and `siteNames`
+ * every name the vendored region declares at all. Returns one line per difference.
+ */
+export const lightMirrorDrift = ({ site, docs, siteNames, where }) => {
+  const drift = []
+  for (const [name, value] of Object.entries(site)) {
+    if (!(name in docs)) drift.push(`${where}: --${name} is ${value} in the site's Light palette, and light.css does not declare it`)
+    else if (docs[name] !== value) drift.push(`${where}: --${name} is ${docs[name]} in light.css and ${value} in the site's Light palette`)
+  }
+  for (const name of Object.keys(docs)) {
+    if (!(name in site) && siteNames.has(name)) {
+      drift.push(`${where}: light.css re-values the site token --${name}, which the site's Light palette leaves alone`)
+    }
+  }
+  return drift
+}
+
+/**
+ * The whole mirror rule, read from the theme files: the resting Light rule and the
+ * `prefers-contrast` one. Returns how many names were compared, and throws naming every difference.
+ */
+export const assertLightMirror = (sources) => {
+  const tokens = sources['tokens.css']
+  const light = sources['light.css']
+  const marker = tokens.indexOf(DEVIATION_MARKER)
+  if (marker === -1) throw new Error('tokens.css lost its deviation marker, so the vendored Light palette cannot be told apart from the docs-only tokens')
+  const vendored = tokens.slice(0, marker)
+
+  const siteNames = new Set()
+  for (const rule of topLevelRules(stripComments(vendored), 'tokens.css')) {
+    const bodies = rule.selector.startsWith('@') ? topLevelRules(rule.body, 'tokens.css').map((r) => r.body) : [rule.body]
+    for (const body of bodies) for (const name of Object.keys(parseDeclarations(body, 'tokens.css'))) siteNames.add(name)
+  }
+
+  const siteMore = readConditionalDeclarations(vendored, CONTRAST_MORE, SITE_LIGHT_SELECTOR, 'the vendored region of tokens.css')
+  const docsMore = readConditionalDeclarations(light, CONTRAST_MORE, LIGHT_SELECTOR, 'light.css')
+  const siteForced = readConditionalDeclarations(vendored, FORCED_COLORS, SITE_FORCED_SELECTOR, 'the vendored region of tokens.css')
+  const docsForced = readConditionalDeclarations(light, FORCED_COLORS, LIGHT_SELECTOR, 'light.css')
+  // What each condition ends up painting in light.css: the resting rule and every conditional rule that
+  // applies together with it, in file order. Forced colours is read together with high contrast, which
+  // the engines that force colours report alongside it.
+  const effectiveMore = readEffectiveDeclarations(light, [CONTRAST_MORE], LIGHT_SELECTOR, 'light.css')
+  const effectiveForced = readEffectiveDeclarations(light, [CONTRAST_MORE, FORCED_COLORS], LIGHT_SELECTOR, 'light.css')
+  const effectiveSiteMore = readEffectiveDeclarations(vendored, [CONTRAST_MORE], SITE_LIGHT_SELECTOR, 'the vendored region of tokens.css')
+
+  const conditions = [
+    {
+      where: 'at rest',
+      site: readDeclarations(vendored, SITE_LIGHT_SELECTOR, 'the vendored region of tokens.css'),
+      docs: readDeclarations(light, LIGHT_SELECTOR, 'light.css'),
+    },
+    {
+      where: `under ${CONTRAST_MORE}`,
+      site: siteMore && pick(effectiveSiteMore, Object.keys(siteMore)),
+      docs: docsMore && pick(effectiveMore, Object.keys(docsMore)),
+    },
+    {
+      where: `under ${FORCED_COLORS}`,
+      site: siteForced,
+      docs: docsForced && pick(effectiveForced, Object.keys(docsForced)),
+    },
+  ]
+
+  const drift = []
+  let compared = 0
+  for (const { where, site, docs } of conditions) {
+    if (site === null) { drift.push(`${where}: the vendored region of tokens.css has no rule for ${where.startsWith('under @media (forced') ? SITE_FORCED_SELECTOR : SITE_LIGHT_SELECTOR} here`); continue }
+    if (docs === null) { drift.push(`${where}: light.css has no ${LIGHT_SELECTOR} rule here, so the site's Light values for this condition never reach the docs`); continue }
+    compared += Object.keys(site).length
+    drift.push(...lightMirrorDrift({ site, docs, siteNames, where }))
+  }
+
+  if (drift.length) {
+    throw new Error(
+      ["light.css has DRIFTED from the site's Light palette (vendored in tokens.css):", '']
+        .concat(drift.map((d) => `  ${d}`))
+        .concat('', 'Copy the site value across; a docs-only light value belongs on a docs-only name, declared below the deviation marker in tokens.css.')
+        .join('\n'),
+    )
+  }
+  return compared
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * The forced-colours map, read as the cascade reads it
+ * ---------------------------------------------------------------------------------------------- */
+
+/** A custom property's value ends in `!important`, which `parseDeclarations` leaves in the value. */
+const IMPORTANT_PRIORITY = /!\s*important\s*$/iu
+
+const ATTRIBUTE_PATTERN = String.raw`\[\s*([\w-]+)\s*(?:=\s*(?:'([^']*)'|"([^"]*)"|([\w-]+))\s*)?\]`
+/** One piece after `:root`: `:not(.c)` (groups 1) or `:not([a=v])` (2-5), then `.c` (6), then `[a=v]` (7-10). */
+const ROOT_SELECTOR_PIECE = new RegExp(String.raw`^(?::not\(\s*(?:\.([\w-]+)|${ATTRIBUTE_PATTERN})\s*\)|\.([\w-]+)|${ATTRIBUTE_PATTERN})`, 'u')
+
+/**
+ * What a `:root…` selector needs of the document element, and what it weighs. Only the shapes the
+ * theme files use are read — `:root`, `[attr]`, `[attr='v']`, `.class`, and `:not()` of one of those —
+ * and anything else throws, so a selector this check cannot weigh is never silently skipped. Each
+ * of those pieces is one class-level step of specificity, `:not()` being the weight of its argument.
+ */
+export const parseRootSelector = (part) => {
+  if (!part.startsWith(':root')) return null
+  const need = { attrs: [], classes: [], notAttrs: [], notClasses: [] }
+  let weight = 1
+  let rest = part.slice(':root'.length)
+  while (rest.length) {
+    const m = ROOT_SELECTOR_PIECE.exec(rest)
+    if (!m) throw new Error(`the selector "${part}" has a part this check cannot weigh: "${rest}"`)
+    weight += 1
+    if (m[0].startsWith(':not')) {
+      if (m[1] !== undefined) need.notClasses.push(m[1])
+      else need.notAttrs.push({ name: m[2], value: m[3] ?? m[4] ?? m[5] ?? null })
+    } else if (m[6] !== undefined) need.classes.push(m[6])
+    else need.attrs.push({ name: m[7], value: m[8] ?? m[9] ?? m[10] ?? null })
+    rest = rest.slice(m[0].length)
+  }
+  return { need, weight }
+}
+
+/** Whether the document element in `state` — `{ classes, attrs }` — satisfies a parsed `:root…` selector. */
+const rootMatches = ({ need }, state) => {
+  const has = (name, value) => name in state.attrs && (value === null || state.attrs[name] === value)
+  return need.classes.every((c) => state.classes.includes(c))
+    && need.attrs.every((a) => has(a.name, a.value))
+    && need.notClasses.every((c) => !state.classes.includes(c))
+    && need.notAttrs.every((a) => !has(a.name, a.value))
+}
+
+/**
+ * The rules that style the document element under `medias`, in cascade order: file order across `files`
+ * (`[{ name, css }]`, in the order the page loads them), a media block counted at its own position.
+ * Each entry is `{ selector, weight, decls, forced, file }`, one per matching selector part.
+ */
+const collectRootRules = (files, medias, state) => {
+  const entries = []
+  const add = (rule, forced, whence, file) => {
+    // Specificity and source order are all this reader models. Check `!important` before collapsing
+    // duplicate declarations so an earlier `!important` cannot hide behind a later normal line.
+    const decls = parseDeclarations(rule.body, `${whence} ${rule.selector}`, { rejectImportant: true })
+    for (const part of rule.selector.split(',').map((p) => p.trim())) {
+      const parsed = parseRootSelector(part)
+      if (parsed && rootMatches(parsed, state)) entries.push({ selector: part, weight: parsed.weight, decls, forced, file })
+    }
+  }
+  for (const { name, css } of files) {
+    for (const rule of topLevelRules(stripComments(css), name)) {
+      if (!rule.selector.startsWith('@')) { add(rule, false, name, name); continue }
+      const media = rule.selector.replace(/\s+/gu, ' ')
+      if (!medias.includes(media)) continue
+      for (const inner of topLevelRules(rule.body, `${name} ${media}`)) {
+        if (!inner.selector.startsWith('@')) add(inner, media === FORCED_COLORS, `${name} ${media}`, name)
+      }
+    }
+  }
+  return entries
+}
+
+/**
+ * Pure: for each state, every custom property the forced-colours map sets for that document element
+ * must resolve to the map's value — the winning rule, by specificity and then source order, has to be
+ * a rule of the forced-colours block. A map keyed at a lower specificity than the resting palette
+ * beneath it says the right values and loses to it, in the engines that match the media query and
+ * adjust no author colour. Returns how many property/state pairs held; throws naming every one that
+ * did not, and a state the map does not reach at all.
+ */
+export const assertForcedColoursCascade = ({ files, states, label, requiredTokens = [] }) => {
+  const failures = []
+  let held = 0
+  for (const state of states) {
+    for (const medias of [[FORCED_COLORS], [CONTRAST_MORE, FORCED_COLORS]]) {
+      const entries = collectRootRules(files, medias, state)
+      const mapped = new Set(entries.filter((e) => e.forced).flatMap((e) => Object.keys(e.decls)))
+      if (mapped.size === 0) { failures.push(`${label} with ${state.name}: no forced-colours rule reaches this document element`); break }
+      const where = medias.length === 1 ? FORCED_COLORS : `${CONTRAST_MORE} and ${FORCED_COLORS}`
+      for (const token of requiredTokens) {
+        if (!mapped.has(token)) failures.push(`${label} with ${state.name}, under ${where}: --${token} is missing from the forced-colours map`)
+      }
+      // The canonical map is the first forced-colours rule that sets a token, in load order: the vendored
+      // tokens, where the system-colour pairs are decided. A later forced rule, in this file or another,
+      // may mirror it and may never rewrite it — the map is theme-independent by construction.
+      const winnerOf = (name) => {
+        let winner = null
+        entries.forEach((entry, order) => {
+          if (!(name in entry.decls)) return
+          if (winner === null || entry.weight > winner.entry.weight || (entry.weight === winner.entry.weight && order > winner.order)) winner = { entry, order }
+        })
+        return winner
+      }
+      for (const name of mapped) {
+        const winner = winnerOf(name)
+        if (winner.entry.forced) {
+          const canonical = entries.find((entry) => entry.forced && name in entry.decls)
+          if (canonical.decls[name] === winner.entry.decls[name]) { held += 1; continue }
+          failures.push(`${label} with ${state.name}, under ${where}: --${name} is ${winner.entry.decls[name]} from \`${winner.entry.selector}\` in ${winner.entry.file}, not the canonical forced-colours value ${canonical.decls[name]} from ${canonical.file}`)
+          continue
+        }
+        failures.push(`${label} with ${state.name}, under ${where}: --${name} resolves to ${winner.entry.decls[name]} from \`${winner.entry.selector}\` (weight ${winner.entry.weight}), not to the forced-colours map`)
+      }
+    }
+  }
+  if (failures.length) {
+    const unique = [...new Set(failures)]
+    const shown = unique.slice(0, FORCED_FAILURES_SHOWN).map((f) => `  ${f}`)
+    if (unique.length > shown.length) shown.push(`  …and ${unique.length - shown.length} more`)
+    throw new Error(
+      ['The forced-colours map does not win the cascade:', '']
+        .concat(shown)
+        .concat('', 'Key the map at the resting palette\'s own specificity and write it after the resting rule: the engines that force colours without adjusting author ones (WebKit) otherwise keep the palette.')
+        .join('\n'),
+    )
+  }
+  return held
+}
+
+/**
+ * The system keyword each role must take under forced colours, in the order they are tried. Written
+ * out here rather than read from tokens.css, which would ratify whatever it holds: surfaces and ink
+ * painted on a fill are `Canvas`, ink and rules are `CanvasText`, the two quiet roles are `GrayText`,
+ * and the focus ring is `Highlight`. A token the rules do not name has no pinned role and fails, so
+ * a new name is classified here before it ships.
+ */
+export const FORCED_KEYWORD_ROLES = [
+  { keyword: 'GrayText', names: /^color-(?:text-muted|text-disabled|border-disabled)$/u },
+  { keyword: 'Highlight', names: /^color-focus-ring$/u },
+  { keyword: '2px solid Highlight', names: /^focus-ring$/u },
+  { keyword: 'Canvas', names: /^color-(?:bg-.+|terminal-bg|cta-text|text-on-.+|.+-dim|.+-tint-hover|copied-bg|seg-.+|overlay-scrim)$/u },
+  {
+    keyword: 'CanvasText',
+    names: /^color-(?:text-(?:primary|secondary)|terminal-text|cta-(?:bg|hover)|accent(?:-hover|-text|-text-hover|-border)?|(?:danger|warning|success)(?:-hover|-text|-text-hover|-border)?|copied-border|border(?:-hover|-control)?)$/u,
+  },
+]
+
+/** The keyword the role of custom property `name` pins, or null for a name no role claims. */
+export const forcedKeywordFor = (name) => FORCED_KEYWORD_ROLES.find((role) => role.names.test(name))?.keyword ?? null
+
+/**
+ * Pure: every custom property any forced-colours rule sets — the vendored map and every later mirror of
+ * it, in the three docs states — must be a token with a pinned role, set to that role's keyword.
+ * Returns how many declarations held; throws naming each one that did not.
+ */
+export const assertForcedKeywords = (sources) => {
+  const files = THEME_FILES.map((name) => ({ name, css: sources[name] }))
+  const seen = new Map()
+  for (const state of DOCS_STATES) {
+    for (const entry of collectRootRules(files, [FORCED_COLORS], state).filter((e) => e.forced)) {
+      for (const [name, value] of Object.entries(entry.decls)) seen.set(`${entry.file} ${entry.selector} --${name}`, { name, value })
+    }
+  }
+  const failures = []
+  for (const [where, { name, value }] of seen) {
+    const keyword = forcedKeywordFor(name)
+    if (keyword === null) failures.push(`${where} is set under forced colours, but no role pins a system keyword for it`)
+    else if (value !== keyword) failures.push(`${where} is ${value}, not ${keyword}`)
+  }
+  if (failures.length) {
+    const shown = failures.slice(0, FORCED_FAILURES_SHOWN).map((f) => `  ${f}`)
+    if (failures.length > shown.length) shown.push(`  …and ${failures.length - shown.length} more`)
+    throw new Error(['The forced-colours map names the wrong system colour:', ''].concat(shown).join('\n'))
+  }
+  return seen.size
+}
+
+/** A map that loses loses on every token it sets; the first few name the cause, the rest repeat it. */
+const FORCED_FAILURES_SHOWN = 8
+const SITE_STATES = [
+  { name: 'no data-theme', classes: [], attrs: {} },
+  { name: 'data-theme="dark"', classes: [], attrs: { 'data-theme': 'dark' } },
+  { name: 'data-theme="light"', classes: [], attrs: { 'data-theme': 'light' } },
+]
+const DOCS_STATES = [
+  { name: 'class="dark"', classes: ['dark'], attrs: {} },
+  { name: 'no .dark class (Light)', classes: [], attrs: {} },
+  { name: 'data-theme="light" and no .dark class', classes: [], attrs: { 'data-theme': 'light' } },
+]
+
+/** The core tokens every forced-colours map must carry, so deleting one from both maps fails. */
+const REQUIRED_FORCED_TOKENS = [
+  'color-bg-primary',
+  'color-bg-secondary',
+  'color-bg-card',
+  'color-bg-card-hover',
+  'color-text-primary',
+  'color-text-secondary',
+  'color-text-muted',
+  'color-border',
+  'color-border-hover',
+  'color-border-control',
+  'color-focus-ring',
+  'focus-ring',
+  'color-overlay-scrim',
+]
+
+/**
+ * The site's palette as vendored into tokens.css: its Light rule is keyed `:root[data-theme='light']`
+ * at a higher specificity than a bare `:root`, so the map there has to be keyed `:root[data-theme]`
+ * as well, or Light with forced colours keeps the paper palette.
+ */
+export const assertSiteForcedCascade = (sources, { requiredTokens = REQUIRED_FORCED_TOKENS } = {}) => {
+  const tokens = sources['tokens.css']
+  const marker = tokens.indexOf(DEVIATION_MARKER)
+  if (marker === -1) throw new Error('tokens.css lost its deviation marker, so the vendored region cannot be told apart from the docs-only rules')
+  return assertForcedColoursCascade({
+    files: [{ name: 'the vendored region of tokens.css', css: tokens.slice(0, marker) }],
+    states: SITE_STATES,
+    label: "the site's palette",
+    requiredTokens,
+  })
+}
+
+/** The docs as the page loads them — tokens.css, light.css, vp-bridge.css — where VitePress keys Light by the absence of `.dark`. */
+export const assertDocsForcedCascade = (sources, { requiredTokens = REQUIRED_FORCED_TOKENS } = {}) => assertForcedColoursCascade({
+  files: THEME_FILES.map((name) => ({ name, css: sources[name] })),
+  states: DOCS_STATES,
+  label: "the docs' palette",
+  requiredTokens,
+})
 
 /* ------------------------------------------------------------------------------------------------
  * Self-test
@@ -739,6 +1141,9 @@ function runSelfTest() {
     ['a keyword ring width', { 'focus-ring': 'thin solid var(--color-focus-ring)' }],
     ['a ring with its width left to the default', { 'focus-ring': 'solid var(--color-focus-ring)' }],
     ['an opaque inline-code surface', { 'vp-code-bg': 'var(--color-bg-card)' }],
+    // The site's own form since Variant C: each family's -dim a flat step, not a tint.
+    ['flat -dim steps', Object.fromEntries(['danger', 'warning', 'success', 'accent'].map((f) => [`color-${f}-dim`, '#000000']))],
+    ['a flat -dim step behind an alias', { 'color-flat-step': '#000000', 'color-accent-dim': 'var(--color-flat-step)' }],
   ]) {
     let measured
     try {
@@ -767,7 +1172,199 @@ function runSelfTest() {
       `dark ${family} callout title on its dim tint: 1.00:1 (need 4.5:1)`,
       `${family}'s own -dim alpha`,
     )
+    // A flat step is measured as itself, not as the page under it: white on #f0f0f0 is 1.14:1,
+    // and the same title on the black page would pass.
+    expectFailure(
+      () => run({ ...passing, [`color-${family}-dim`]: '#f0f0f0' }),
+      `dark ${family} callout title on its dim tint: 1.14:1 (need 4.5:1) — #ffffff on #f0f0f0`,
+      `${family}'s flat -dim step`,
+    )
   }
+
+  // --- light.css against the site's Light palette --------------------------------------------------
+  const siteNames = new Set(['color-a', 'color-b', 'color-c'])
+  const mirror = (site, docs) => lightMirrorDrift({ site, docs, siteNames, where: 'at rest' })
+  if (mirror({ 'color-a': '#ffffff' }, { 'color-a': '#ffffff', 'docs-only': '1px' }).length !== 0) {
+    throw new Error('Contrast check self-test failed: a faithful light.css with a docs-only name reported drift')
+  }
+  for (const [docs, fragment, description] of [
+    [{}, "--color-a is #ffffff in the site's Light palette, and light.css does not declare it", 'a Light value light.css left out'],
+    [{ 'color-a': '#fefefe' }, "--color-a is #fefefe in light.css and #ffffff in the site's Light palette", 'a Light value hand-tuned in light.css'],
+    [{ 'color-a': '#ffffff', 'color-b': '#000000' }, "re-values the site token --color-b, which the site's Light palette leaves alone", 'a site token the Light palette does not move'],
+  ]) {
+    const drift = mirror({ 'color-a': '#ffffff' }, docs)
+    if (drift.length !== 1 || !drift[0].includes(fragment)) {
+      throw new Error(`Contrast check self-test failed: ${description} reported ${JSON.stringify(drift)}`)
+    }
+  }
+
+  // The same rule read from files: the vendored region ends at the marker, comments are not live,
+  // and the prefers-contrast rule is held as well as the resting one.
+  const siteRegion = [
+    ':root { --color-a: #000000; --color-b: #111111; }',
+    ":root[data-theme='light'] { color-scheme: light; --color-a: #ffffff; }",
+    "/* :root[data-theme='light'] { --color-a: #123456; } */",
+    "@media (prefers-contrast: more) { :root { --color-b: #222222; } :root[data-theme='light'] { --color-b: #dddddd; } }",
+    '@media (forced-colors: active) { :root, :root[data-theme] { --color-a: Canvas; } }',
+  ].join('\n')
+  const tokensFixture = `${siteRegion}\n${DEVIATION_MARKER}\n * docs-only\n */\n:root { --docs-only: 1px; }\n`
+  const lightFixture = (rest, more, forced = '--color-a: Canvas;') =>
+    `:root:not(.dark) { ${rest} }\n${more === null ? '' : `@media (prefers-contrast: more) { :root:not(.dark) { ${more} } }`}\n${forced === null ? '' : `@media (forced-colors: active) { :root:not(.dark) { ${forced} } }`}`
+  const faithful = lightFixture('--color-a: #ffffff; --docs-only: 2px;', '--color-b: #dddddd;')
+  const compared = assertLightMirror({ 'tokens.css': tokensFixture, 'light.css': faithful })
+  if (compared !== 3) throw new Error(`Contrast check self-test failed: a faithful light.css compared ${compared} declarations, not 3`)
+  for (const [files, fragment, description] of [
+    [{ 'light.css': lightFixture('--color-a: #ffffff;', null) }, 'under @media (prefers-contrast: more): light.css has no :root:not(.dark) rule here', 'a light.css without the high-contrast rule'],
+    [{ 'light.css': lightFixture('--color-a: #ffffff;', '--color-b: #cccccc;') }, '--color-b is #cccccc in light.css and #dddddd', 'a high-contrast value that drifted'],
+    [{ 'light.css': lightFixture('--color-a: #ffffff; --color-b: #eeeeee;', '--color-b: #dddddd;') }, 'at rest: light.css re-values the site token --color-b', 'a resting re-value of a token only the high-contrast rule moves'],
+    [{ 'light.css': lightFixture('--color-a: #ffffff;', '--color-b: #dddddd;', null) }, 'under @media (forced-colors: active): light.css has no :root:not(.dark) rule here', 'a light.css without the forced-colours map'],
+    [{ 'light.css': lightFixture('--color-a: #ffffff;', '--color-b: #dddddd;', '--color-a: CanvasText;') }, '--color-a is CanvasText in light.css and Canvas', 'a forced-colours value that drifted'],
+    [{ 'tokens.css': tokensFixture.replace(":root[data-theme='light'] { color-scheme", ':root.light { color-scheme') }, ":root[data-theme='light'] not found in the vendored region of tokens.css", 'a vendored copy without the Light rule'],
+    [{ 'tokens.css': siteRegion }, 'tokens.css lost its deviation marker', 'a tokens.css with no deviation marker'],
+  ]) {
+    expectFailure(
+      () => assertLightMirror({ 'tokens.css': tokensFixture, 'light.css': faithful, ...files }),
+      fragment,
+      description,
+    )
+  }
+
+  // The cascade, not the text: the three Light rules share one specificity, so a conditional rule
+  // written above the resting rule (or the forced-colours map above a high-contrast rule it must
+  // follow) says the right values and loses to the rule below it. Each of them is a reorder, and the
+  // site's own file order is the reference.
+  const orderedTokens = [
+    ':root { --color-a: #000000; --color-b: #111111; }',
+    ":root[data-theme='light'] { --color-a: #ffffff; --color-b: #eeeeee; }",
+    "@media (prefers-contrast: more) { :root[data-theme='light'] { --color-b: #dddddd; } }",
+    '@media (forced-colors: active) { :root, :root[data-theme] { --color-a: Canvas; --color-b: Canvas; } }',
+    DEVIATION_MARKER,
+    ' * docs-only',
+    ' */',
+  ].join('\n')
+  const resting = ':root:not(.dark) { --color-a: #ffffff; --color-b: #eeeeee; }'
+  const more = '@media (prefers-contrast: more) { :root:not(.dark) { --color-b: #dddddd; } }'
+  const forced = '@media (forced-colors: active) { :root:not(.dark) { --color-a: Canvas; --color-b: Canvas; } }'
+  const ordered = (...rules) => assertLightMirror({ 'tokens.css': orderedTokens, 'light.css': rules.join('\n') })
+  const orderedCompared = ordered(resting, more, forced)
+  if (orderedCompared !== 5) throw new Error(`Contrast check self-test failed: light.css in the site's order compared ${orderedCompared} declarations, not 5`)
+  expectFailure(() => ordered(more, resting, forced), '--color-b is #eeeeee in light.css and #dddddd', 'a high-contrast rule written above the resting rule')
+  expectFailure(() => ordered(resting, forced, more), '--color-b is #dddddd in light.css and Canvas', 'a high-contrast rule written below the forced-colours map')
+  expectFailure(() => ordered(forced, resting, more), '--color-a is #ffffff in light.css and Canvas', 'a forced-colours map written above the resting rule')
+
+  // --- the forced-colours map against the palette beneath it -------------------------------------
+  // Same text, different cascade: the map's values are right whenever the mirror above passes, and it
+  // still loses if its selector weighs less than the resting rule it must replace, or sits above it.
+  const siteForcedFixture = (forcedSelector, { forcedFirst = false } = {}) => {
+    const resting = [':root { --a: #000000; }', ":root[data-theme='light'] { --a: #ffffff; }"]
+    const map = `@media (forced-colors: active) { ${forcedSelector} { --a: Canvas; } }`
+    return (forcedFirst ? [map, ...resting] : [...resting, map]).join('\n')
+  }
+  const siteCascade = (css, opts = { requiredTokens: [] }) => assertSiteForcedCascade({ 'tokens.css': `${css}\n${DEVIATION_MARKER}\n * docs-only\n */\n` }, opts)
+  if (siteCascade(siteForcedFixture(':root, :root[data-theme]')) !== 6) {
+    throw new Error('Contrast check self-test failed: a faithful forced-colours map did not hold in all three site states, in both conditions')
+  }
+  expectFailure(
+    () => siteCascade(siteForcedFixture(':root')),
+    '--a resolves to #ffffff from `:root[data-theme=\'light\']`',
+    'a forced-colours map keyed at the bare :root, which Light outweighs',
+  )
+  expectFailure(
+    () => siteCascade(siteForcedFixture(':root, :root[data-theme]', { forcedFirst: true })),
+    "the site's palette with data-theme=\"light\", under @media (forced-colors: active): --a resolves to #ffffff",
+    'a forced-colours map written above the Light rule it must follow',
+  )
+  expectFailure(
+    () => siteCascade(siteForcedFixture(':root.never-set')),
+    'no forced-colours rule reaches this document element',
+    'a forced-colours map no state of the document element reaches',
+  )
+  expectFailure(
+    () => siteCascade(siteForcedFixture(':root:lang(ru)')),
+    'has a part this check cannot weigh: ":lang(ru)"',
+    'a selector this check cannot weigh',
+  )
+
+  // A forced rule that wins the cascade can still paint the wrong system colour: a later override that
+  // sets a token to `Canvas` where the canonical map says `CanvasText` puts Canvas text on Canvas.
+  const canonicalMap = ':root, :root[data-theme] { --t: #000000; }\n@media (forced-colors: active) { :root, :root[data-theme] { --t: CanvasText; } }'
+  const overridden = (value) => `${canonicalMap}\n@media (forced-colors: active) { :root[data-theme='light'] { --t: ${value}; } }`
+  if (siteCascade(overridden('CanvasText')) !== 6) throw new Error('Contrast check self-test failed: a forced-colours override that repeats the canonical value did not hold')
+  expectFailure(
+    () => siteCascade(overridden('Canvas')),
+    'is Canvas from `:root[data-theme=\'light\']` in the vendored region of tokens.css, not the canonical forced-colours value CanvasText',
+    'a forced-colours override that paints Canvas where the canonical map paints CanvasText',
+  )
+
+  const docsTokens = `${siteForcedFixture(':root, :root[data-theme]')}\n${DEVIATION_MARKER}\n * docs-only\n */\n`
+  const docsLight = ':root:not(.dark) { --a: #ffffff; }\n@media (forced-colors: active) { :root:not(.dark) { --a: Canvas; } }'
+  const docsCascade = (files, opts = { requiredTokens: [] }) => assertDocsForcedCascade({ 'tokens.css': docsTokens, 'light.css': docsLight, 'vp-bridge.css': ':root { --b: 1px; }', ...files }, opts)
+  if (docsCascade({}) !== 6) throw new Error('Contrast check self-test failed: a faithful light.css did not hold the forced-colours map in the three docs states')
+  expectFailure(
+    () => docsCascade({ 'light.css': ':root:not(.dark) { --a: #ffffff; }' }),
+    "the docs' palette with no .dark class (Light)",
+    'a light.css without its own forced-colours map, where the vendored one is a lone :root',
+  )
+  expectFailure(
+    () => docsCascade({ 'light.css': ':root:not(.dark) { --a: #ffffff; }\n@media (forced-colors: active) { :root { --a: Canvas; } }' }),
+    '--a resolves to #ffffff from `:root:not(.dark)`',
+    'a light.css forced-colours map keyed at the bare :root',
+  )
+  expectFailure(
+    () => docsCascade({ 'vp-bridge.css': ':root { --a: #123456; }' }),
+    "the docs' palette with class=\"dark\", under @media (forced-colors: active): --a resolves to #123456 from `:root`",
+    'a later sheet re-declaring a mapped token at the same specificity',
+  )
+
+  // `!important` outranks specificity and order, the only two things the cascade reader weighs, so a
+  // palette rule carrying one fails closed wherever it sits: in the forced map, or in the resting rule
+  // that would then beat it.
+  expectFailure(
+    () => docsCascade({ 'light.css': ':root:not(.dark) { --a: #ffffff; }\n@media (forced-colors: active) { :root:not(.dark) { --a: Canvas !important; } }' }),
+    'light.css @media (forced-colors: active) :root:not(.dark): --a is declared `!important`',
+    'an !important declaration inside the forced-colours map',
+  )
+  expectFailure(
+    () => docsCascade({ 'light.css': ':root:not(.dark) { --a: #ffffff !important; }\n@media (forced-colors: active) { :root:not(.dark) { --a: Canvas; } }' }),
+    'light.css :root:not(.dark): --a is declared `!important`',
+    'a resting !important palette rule that would beat the forced-colours map',
+  )
+  // An earlier `!important` inside the same block beats a later normal declaration in the browser, so
+  // checking priority before collapsing duplicates must catch it too.
+  expectFailure(
+    () => docsCascade({ 'light.css': ':root:not(.dark) { --a: #ffffff; }\n@media (forced-colors: active) { :root:not(.dark) { --a: Canvas !important; --a: CanvasText; } }' }),
+    'light.css @media (forced-colors: active) :root:not(.dark): --a is declared `!important`',
+    'an earlier !important shadowed by a later normal declaration in the same block',
+  )
+  expectFailure(
+    () => docsCascade({}, { requiredTokens: ['color-text-primary'] }),
+    '--color-text-primary is missing from the forced-colours map',
+    'a required forced-colours token deleted from both maps',
+  )
+
+  // --- the system keyword each role is pinned to ---------------------------------------------------
+  const forcedSources = (tokensMap, lightMap = tokensMap) => ({
+    'tokens.css': `@media (forced-colors: active) { :root, :root[data-theme] { ${tokensMap} } }\n${DEVIATION_MARKER}\n * docs-only\n */\n`,
+    'light.css': `@media (forced-colors: active) { :root:not(.dark) { ${lightMap} } }`,
+    'vp-bridge.css': ':root {}',
+  })
+  const faithfulMap = '--color-bg-primary: Canvas; --color-text-primary: CanvasText; --color-text-muted: GrayText; --color-focus-ring: Highlight; --focus-ring: 2px solid Highlight;'
+  if (assertForcedKeywords(forcedSources(faithfulMap)) !== 15) throw new Error('Contrast check self-test failed: a faithful forced-colours map did not hold every pinned keyword')
+  expectFailure(
+    () => assertForcedKeywords(forcedSources(faithfulMap.replace('--color-text-primary: CanvasText', '--color-text-primary: Canvas'))),
+    'tokens.css :root --color-text-primary is Canvas, not CanvasText',
+    'text painted Canvas on a Canvas surface, which the vendored map and the cascade check both accept',
+  )
+  expectFailure(
+    () => assertForcedKeywords(forcedSources(faithfulMap, faithfulMap.replace('--color-text-muted: GrayText', '--color-text-muted: CanvasText'))),
+    'light.css :root:not(.dark) --color-text-muted is CanvasText, not GrayText',
+    'a Light mirror that drifted from the pinned role as well as from the vendored value',
+  )
+  expectFailure(
+    () => assertForcedKeywords(forcedSources(`${faithfulMap} --color-brand-new: Canvas;`)),
+    '--color-brand-new is set under forced colours, but no role pins a system keyword for it',
+    'a token no role claims',
+  )
 
   // --- the files, read as files -------------------------------------------------------------------
   // The defects that only exist in text: a declaration quoted in a comment ahead of the live one,
@@ -808,6 +1405,13 @@ function main() {
   const sources = Object.fromEntries(THEME_FILES.map((file) => [file, readTheme(file)]))
   const measured = assertContrast({ tokens: readThemePalettes(sources) })
   console.log(`Contrast check passed for both themes: ${measured} pairs.`)
+  const mirrored = assertLightMirror(sources)
+  console.log(`light.css matches the site's Light palette: ${mirrored} declarations, at rest, under prefers-contrast and under forced-colors.`)
+  const forcedSite = assertSiteForcedCascade(sources)
+  const forcedDocs = assertDocsForcedCascade(sources)
+  const pinned = assertForcedKeywords(sources)
+  console.log(`Every forced-colours declaration takes its role's system keyword: ${pinned} declarations.`)
+  console.log(`The forced-colours map wins the cascade in every state: ${forcedSite} site and ${forcedDocs} docs property/state pairs.`)
 }
 
 /* Only when run as a script: the test map imports THEME_FILES to audit what this check reads. */

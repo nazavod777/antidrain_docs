@@ -24,8 +24,8 @@ Imported in this order from `theme/index.ts`:
 
 | File | Role |
 | --- | --- |
-| `tokens.css` | the site's dark palette, verbatim, plus docs-only additions at the bottom |
-| `light.css` | light theme, `:root:not(.dark)` |
+| `tokens.css` | the site's tokens verbatim — its Dark palette and its Light one — plus docs-only additions at the bottom |
+| `light.css` | the site's Light palette, re-stated on `:root:not(.dark)` (§2) |
 | `vp-bridge.css` | maps `--vp-*` onto `--color-*` — this is the whole restyle |
 | `base.css` | root font-size, focus-visible, selection, scrollbars, reduced motion |
 | `prose.css` | long-form typography, callouts, tables, cards, nav and sidebar detail |
@@ -57,51 +57,64 @@ the site's fluid mobile root verbatim and steps to **19px**.
 Validate by screenshotting a site page and a docs page side by side at 1440px
 and comparing text density — not by reasoning about the number.
 
-### 2. A light theme exists
+### 2. The light theme is the site's, under VitePress's selector
 
-The site is dark-only and documents that as a known gap. Docs has a theme toggle,
-so a light palette had to be derived. Method: take each base colour into CIE
-Lab, move L\* until it clears 4.5:1 on `--color-bg-card-hover` (the worst light
-surface), hold a\* and b\* so the hue survives.
+Docs had a light theme before the site did, and derived its values here. That
+ended with Variant C «Obsidian × Surgical Jade» (owner's decision, 28.11.2026):
+the site now owns a Light palette, `:root[data-theme='light']` in its
+`tokens.css`, and that block is vendored verbatim with the rest. **No light
+value is chosen in this repository any more.**
 
-When the site's palette moves, the light theme is re-run rather than
-re-invented. Relative luminance is a function of L\* alone, so each light step
-keeps the L\* it already has — that is its contrast decision, made against
-light surfaces that did not move — and takes its a\* and b\* from the dark value
-it follows: the site's graphite ramp for the neutrals, interpolated by L\*, and
-the site's accent, accent-hover, warning and success bases for the colours. A
-family the site did not move (danger, in V1) does not move here. Where a hue
-leaves sRGB at that L\*, reduce chroma along the same hue; clipping a channel
-instead is what bent the pre-V1 light accent text 6.5° of hue off the site's.
-Each value is then the nearest 8-bit colour that still meets its step's
-decision — plain rounding took `#f0f0f5` to `#eff0f4` and danger copy to
-4.50:1. In the V1 re-run no value landed more than 0.5 ΔE from its target.
+The one thing that still differs is the selector. The site picks Light with
+`data-theme='light'` on the root element; VitePress picks dark with a `.dark`
+class and never sets the attribute, so the vendored block never matches here.
+`light.css` therefore re-states it on `:root:not(.dark)` — every custom
+property the site's Light rule declares, with the same value, and the same for
+the Light rule inside the site's `@media (prefers-contrast: more)` and for the
+forced-colours map, which `light.css` restates last. A name left
+out would not fall back to a light value: it would keep the Dark one, or under
+`prefers-contrast: more` the Dark high-contrast one, on a paper page. Shadows
+are not re-stated, because the site's Light block does not move them: every
+surface is flat in both themes.
 
-Two asymmetries that are easy to get wrong:
+`check:contrast` holds the copy (see "Checks" below), so re-vendoring a changed
+Light palette fails the fast loop until `light.css` follows, and a value cannot
+be hand-tuned in `light.css` without the site moving first.
 
-- **`-text-hover` moves darker (−7 L\*), not lighter.** On a dark surface a
-  lighter step gains contrast; on a light one it loses it.
-- **The `-rgb` triplets are overridden too.** Components compose tints from the
-  triplet, so pointing it at the light-mode value keeps every existing
-  `rgba(var(--color-x-rgb), a)` correct without touching a component rule.
+Pointing VitePress at the attribute instead — setting `data-theme` alongside
+`.dark` — would retire the copy, but it would also put the light theme under
+the site's forced-colours remap, whose `:root, :root[data-theme]` selector is
+written to reach Light, and `light.css`'s own forced-colours block (§8) would
+become a copy of something that already applies. It would also need a pre-paint
+script to avoid a flash of the dark palette. It is the next step, not a
+one-line edit.
 
-If the site ever gains a light theme, these values should move there and be
-vendored back, the same way the dark palette is.
+The CIE Lab derivation that produced the earlier light values — hold a\* and
+b\*, move L\* — is the site's method for its own status steps and is no longer
+run here; this file's history has the docs-side version.
 
-### 3. Site roles the light theme re-values, and two docs-only tokens
+### 3. Site roles docs used to declare, and one docs-only token
 
-The site owns three roles that docs used to declare for itself, and declares
+The site owns four roles that docs used to declare for itself, and declares
 none of them any more: a docs-side declaration sits later in the cascade than
 the vendored block and would override the site's value.
 
 - `--color-accent-text` — the accent as copy. Use it for text and links, and
-  `--color-accent` for fills, borders and active states. The site's value,
-  `#4fdcc0`, measures 1.7:1 on white, so `light.css` takes a darker step.
+  `--color-accent` for fills, borders and active states. The site's jade,
+  `#00d68f`, measures 1.91:1 on white, so its Light step is the forest
+  `#00734d`: 5.66:1 on the light page, 4.90 on `bg-card-hover`.
+- `--color-accent-text-hover` — the accent as copy, hovered. Docs derived this
+  step itself while the site had no hovered accent copy; Variant C names it, so
+  the docs-only value went. VitePress paints a hovered link with
+  `--vp-c-brand-2`, and `vp-bridge.css` maps both that and
+  `--vp-code-link-hover-color` onto it: `#4be8b4` in dark (12.81:1 on the
+  page, 10.36 on `bg-card-hover`), `#00583a` in light (8.19 and 7.09). Its
+  forced-colours mapping is the site's too.
 - `--color-text-on-accent` — ink on an accent fill. Docs called this
-  `--color-on-accent` until the site named it. `light.css` keeps its own value
-  even though the site's would read (5.51:1 on the light fill), because a token
-  the light block does not override is one the forced-colours remap reaches —
-  see §8.
+  `--color-on-accent` until the site named it. Light's is `#ffffff`, 5.90:1 on
+  the fill and 8.08 on the hover. It matters for more than contrast that
+  `light.css` declares it: a token the light block does not override is one the
+  forced-colours remap reaches — see §8.
 - `--color-focus-ring` — the ring's colour, apart from its shape
   `--focus-ring`. `light.css` overrides the colour, never the shape, so the
   forced-colours block's `--focus-ring: 2px solid Highlight` applies in both
@@ -112,28 +125,23 @@ The scrim behind the mobile sidebar and the search dialog is the site's
 built from the pre-V1 page colour, which was a second name for one role and
 had no forced-colours mapping.
 
-Two colour tokens are docs-only. `--color-code-surface` is an alias rather
+One colour token is docs-only. `--color-code-surface` is an alias rather
 than a value: it resolves to the site's `--color-terminal-bg`, because docs is
 full of code blocks and none of them is a transaction log. The colour decision
-stays the site's; only the name is local.
-
-`--color-accent-text-hover` is a value, because docs has a state the site does
-not: a hovered link in running copy. VitePress paints it with
-`--vp-c-brand-2`, and the only accent the site has for a hover is the *fill*
-`--color-accent-hover`, which as text is 3.01:1 on the light page. So the step
-is derived here by the §2 rule, −7 L\* in light and +7 L\* in dark at the
-accent text's own a\* b\*: `#006956` (6.66:1 on the light page, 5.88 on
-`bg-card-hover`) and `#66f0d3` (13.85 and 11.58 in dark). `vp-bridge.css` maps
-both `--vp-c-brand-2` and `--vp-code-link-hover-color` onto it. In forced
-colours it is `CanvasText`, like the rest of the copy. If the site ever names
-a hovered-copy accent, it replaces this one and is vendored.
+stays the site's in both themes — `#060709` in dark, a step below the page, and
+the Light terminal step `#f2f4f7` in light, a step below the paper page — and
+only the name is local. `light.css` used to give it a value of its own; it
+follows the Light terminal step now without one.
 
 ### 4. Accent-filled controls carry an accent-text border
 
-In light mode the accent fill only reaches 3:1 against white, and the hover
-fill is lighter still. A `--color-accent-text` border means the control
-boundary clears 3:1 at rest *and* on hover regardless of the fill. Harmless in
-dark mode.
+The border was added when the light accent fill only reached 3:1 against white
+and its hover fill was lighter still: a `--color-accent-text` border kept the
+control boundary at 3:1 at rest *and* on hover regardless of the fill. Variant
+C's fills clear that on their own — Light's `#00734d` is 5.66:1 on the page —
+and in both palettes `--color-accent-text` is the fill's own colour, so the
+border is invisible against it. It stays because it is the boundary that does
+not depend on the fill: a palette that lightens the fill again keeps its edge.
 
 ### 5. The brand mark is inverted in light mode
 
@@ -205,17 +213,22 @@ would lose the tie on source order. Dropping the padding was verified to reprodu
 
 Two measured facts worth not re-discovering:
 
-- **The light theme sees the remap only where `light.css` does not override.** The remap lives on
-  `:root` (0,1,0) and `light.css` overrides on `:root:not(.dark)` (0,2,0), so in the light theme
-  `--color-accent` stays `#00a88b` and `--color-text-on-accent` stays `#04110e`. The one remapped
-  token docs reads in that theme is the ring's shape, `--focus-ring: 2px solid Highlight`, on
-  purpose (§3); the V1 roles `light.css` leaves alone are ones no docs rule reads. A new token read
-  in the light theme needs a light value for this reason as much as for contrast. The overridden
-  ones are author colours, which is
-  exactly what Chromium's own `forced-color-adjust` is for, and it maps them to a legible pair
-  without help — every candidate measured clean. **This is not a bug to fix casually:** repairing
-  the specificity would move the light theme onto the same system-colour pairs as the dark one and
-  therefore into the same collision, so it needs its own measurement pass, not a one-line edit.
+- **The light theme gets the remap from `light.css`, not from the vendored block.** The remap's
+  selector is `:root, :root[data-theme]`, but docs never sets `data-theme`, so here it matches as
+  `:root` (0,1,0), and `light.css`'s resting Light rule on `:root:not(.dark)` (0,2,0) outranks it.
+  Chromium and Gecko replace author colours themselves, so they showed a legible pair either way;
+  WebKit matches the media query and adjusts nothing, so a reader in Light with High Contrast on kept
+  the paper palette there. `light.css` therefore ends with its own
+  `@media (forced-colors: active) { :root:not(.dark) { … } }` — the same system-colour map at the
+  Light rule's specificity, later in source order — and `check:contrast` holds it to the vendored
+  block value for value, in the order that makes it win (§2), and then reads the cascade itself: for each state of the
+  document element (`.dark`, no class, and the site's `data-theme` values) every token the map sets has to resolve to the
+  map's value, by specificity and then source order — which is what fails a vendored map whose `:root[data-theme]` half has
+  been dropped, and a later sheet that re-declares a mapped token (`--self-test` carries both). With the map in force Light takes the
+  same `CanvasText` fill and `Canvas` ink as Dark, which is the backplate collision, so the CTA repair
+  above has to hold in both themes: it is (0,4,0), sets `background: Canvas; color: LinkText`
+  and is not scoped to a theme, and `check:layout`'s forced-colours pass reads that control's label as
+  decoded pixels in each theme.
 - **Masked icons disappear in this mode, and no `color` rule can save them.** VitePress draws the
   external-link arrow as `background-color: currentColor` plus a `mask-image`, and forced colours
   rewrites every author `background-color` to `Canvas` regardless of what `currentColor` resolves
@@ -227,11 +240,18 @@ Two measured facts worth not re-discovering:
 
 ### 9. The type faces are named but not shipped
 
-The vendored stacks start with `'Onest Variable', 'Onest Fallback'` and `'JetBrains Mono
-Variable'`. The site declares those faces in its own `fonts.css`, which is not vendored, and docs
-ships none of the font files — so here the stacks fall through to `system-ui` and `ui-monospace`.
-That is accepted (owner's decision, 18.11.2026), not an oversight to repair by copying font files
-in.
+The vendored stacks start with `'Golos Text Variable', 'Golos Text Fallback'` and `'Geist Mono
+Variable'` (Variant C, 28.11.2026; they replaced Onest and JetBrains Mono). The site declares those
+faces in its own `fonts.critical.css`, `fonts.css` and `fonts.mono.css`, which are not vendored, and
+docs neither ships their font files nor loads them from the site: this repository declares no
+`@font-face` for Golos Text or Geist Mono and links no file for either. That claim stops there —
+VitePress's own default theme bundles Inter and declares its `@font-face` itself, so the absence is
+of these two faces, not of every font in the built pages. `Golos Text Fallback` is the site's metric-adjusted `local()`
+face, declared in the same sheets, so here it is an unknown family too. The stacks therefore fall
+through to `system-ui` and `ui-monospace`. That is accepted (owner's decision, 18.11.2026, made for
+the earlier faces; the site's Variant C token comment restates it for these), not an oversight to
+repair by copying font files in. The social card is separate: `shoot-og-image.mjs` embeds
+VitePress's bundled Inter so the image does not depend on installed fonts.
 
 ## Callouts
 
@@ -294,8 +314,9 @@ them were below WCAG in the light theme before 18.11.2026:
 - **The selected result is marked by its border alone** — VitePress paints no
   fill for it; `--vp-local-search-result-selected-bg` is only the end colour of
   the truncation gradient. The border was the translucent accent border at
-  1.4:1, so `vp-bridge.css` maps it to `--color-accent-text`, the teal every
-  accent boundary here uses: 5.15:1 in light, 10.90 in dark.
+  1.4:1, so `vp-bridge.css` maps it to `--color-accent-text`, the jade every
+  accent boundary here uses: 5.90:1 on the light dialog, 9.91 on the dark one
+  (Variant C; 5.15 and 10.90 when the fix landed).
 - **Unselected excerpts were faded to `opacity: 50%`.** That is 2.46:1 on the
   light dialog, and no colour survives it — even black at 50% over white is
   3.95:1. `prose.css` restores full opacity and steps the excerpt back to
@@ -354,6 +375,17 @@ the dark value. The inline-code surface may be opaque or a tint over the page,
 and is measured as whichever it is. Beyond the surfaces it measures the states VitePress reads from the
 bridge — link hover (`--vp-c-brand-2`), a link in inline code hovered, the ink
 on the accent fill at rest and hovered, each callout title on its own family's
-tint at that family's alpha, and the selected search result's border. It is
-the analogue of the site's `checkDesignTokens.mjs` and
+`-dim` surface — a flat step measured as itself, or a tint over the page at
+that family's alpha — and the selected search result's border. It is the
+analogue of the site's `checkDesignTokens.mjs` and
 `checkInteractionAffordances.mjs`.
+
+It also holds `light.css` to the site (§2): every custom property in the
+vendored `:root[data-theme='light']` rule, and in the Light rule inside its
+`@media (prefers-contrast: more)`, and in the vendored forced-colours map, must
+appear in `light.css`'s matching `:root:not(.dark)` rule with the same value —
+compared by what wins in the file's source order, so a conditional rule written
+above the resting rule it must follow fails — and `light.css` may not re-value
+a site token the Light rule leaves alone. What counts as a site token is read
+from the vendored region alone, so a docs-only name below the deviation marker
+may still take a light value.

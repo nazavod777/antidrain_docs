@@ -51,7 +51,7 @@ Reads the source and renders nothing. Tenths of a second, no build, no browser â
 
 | Script | What it covers | Cost |
 | --- | --- | --- |
-| `check:contrast` | every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css | ~0.1 s |
+| `check:contrast` | every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css; and light.css held to the site's Light palette vendored in tokens.css, at rest and under prefers-contrast; and the forced-colours map held to win the cascade (specificity, then source order) in every state of the document element, for the vendored site rule and for light.css, and each winning forced value held to the canonical map's own (an override painting Canvas on Canvas fails) | ~0.1 s |
 | `check:slugs` | every heading anchor the deployed site already serves, against the two fixtures | ~0.15 s |
 | `check:parity` | the RU and EN trees structurally 1:1 â€” headings, tables, images, callouts by type and what they wrap | ~0.1 s |
 | `check:anchors` | every in-content #fragment resolves to a heading that exists | ~0.15 s |

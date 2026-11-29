@@ -13,9 +13,9 @@ import type { Plugin } from 'vite'
  * build.
  *
  * In English each label falls back to VitePress's own string, byte for byte — except where the
- * site names the same control, which it then names in both languages: the skip link here, the
- * EN/RU toggle in LangToggle.vue. The strings are the vocabulary table "Theme chrome labels" in
- * AGENTS.md.
+ * site names the same control, which it then names in both languages: the skip link and the theme
+ * switch here, the EN/RU toggle in LangToggle.vue. The strings are the vocabulary table "Theme
+ * chrome labels" in AGENTS.md.
  */
 
 /** The product the docs' chrome links to. */
@@ -73,6 +73,18 @@ export const RU_CHROME_LABELS: ChromeLabels = {
 export const SKIP_TO_CONTENT: Record<ChromeLocale, string> = {
   en: 'Skip to main content',
   ru: 'Перейти к основному контенту',
+}
+
+/**
+ * The Dark / Light switch's name, which says the theme a press switches to: `lightModeSwitchTitle`
+ * while dark, `darkModeSwitchTitle` while light. The site's header switch names the same action the
+ * same way — `theme.switchToLight` and `theme.switchToDark` (`src/constants/translations/
+ * themeChrome.ts`) — so both languages are its strings, copied. VitePress's own English happens to
+ * match; it is set here anyway, so the English stays the site's if either side rewords it.
+ */
+export const THEME_SWITCH_TITLE: Record<ChromeLocale, { toLight: string; toDark: string }> = {
+  en: { toLight: 'Switch to light theme', toDark: 'Switch to dark theme' },
+  ru: { toLight: 'Включить светлую тему', toDark: 'Включить тёмную тему' },
 }
 
 /** The language flyout's button. The site has no such menu — its toggle is LangToggle's twin. */

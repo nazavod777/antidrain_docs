@@ -10,6 +10,7 @@ import {
   RU_SEARCH_KEY_LABELS,
   SKIP_TO_CONTENT,
   SOCIAL_URLS,
+  THEME_SWITCH_TITLE,
   chromeLabelsPlugin,
   localeOfSource,
   permalinkLabel,
@@ -322,11 +323,11 @@ export default defineConfigWithTheme<DocsThemeConfig>({
         sidebarMenuLabel: 'Разделы',
         returnToTopLabel: 'Наверх',
         darkModeSwitchLabel: 'Тема',
-        lightModeSwitchTitle: 'Светлая тема',
-        darkModeSwitchTitle: 'Тёмная тема',
         lastUpdatedText: 'Обновлено',
         // What only a screen reader hears — chromeLabels.ts, and "Theme chrome labels" in AGENTS.md.
         skipToContentLabel: SKIP_TO_CONTENT.ru,
+        lightModeSwitchTitle: THEME_SWITCH_TITLE.ru.toLight,
+        darkModeSwitchTitle: THEME_SWITCH_TITLE.ru.toDark,
         langMenuLabel: RU_LANG_MENU_LABEL,
         chromeLabels: RU_CHROME_LABELS,
         // Copied from the site's `src/constants/translations/notFound.ts`, not written here.
@@ -354,8 +355,10 @@ export default defineConfigWithTheme<DocsThemeConfig>({
 
   themeConfig: {
     search,
-    // The root and `en` inherit this; `ru` overrides it — chromeLabels.ts.
+    // The root and `en` inherit these; `ru` overrides them — chromeLabels.ts.
     skipToContentLabel: SKIP_TO_CONTENT.en,
+    lightModeSwitchTitle: THEME_SWITCH_TITLE.en.toLight,
+    darkModeSwitchTitle: THEME_SWITCH_TITLE.en.toDark,
     logo: '/antidrain-mark-64.png',
     siteTitle: 'AntiDrain',
     socialLinks,
