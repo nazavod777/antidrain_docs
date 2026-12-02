@@ -18,8 +18,12 @@ import type { Plugin } from 'vite'
  * chrome labels" in AGENTS.md.
  */
 
-/** The product the docs' chrome links to. */
-export const APP = 'https://antidrain.me'
+/**
+ * The product the docs' chrome links to — the canonical host. The bare `antidrain.me` answers with a
+ * 308 to this one (`antidrain_site/vercel.json`), so linking it would hand every reader a redirect
+ * and leave the address bar showing a host the page never wrote.
+ */
+export const APP = 'https://www.antidrain.me'
 
 /**
  * The two places in the product the header and the footer link to, named as the site names them —
@@ -34,8 +38,26 @@ export const PLACES = {
   ru: { openWorkspace: 'Открыть рабочую область', workspace: 'Рабочая область', referral: 'Партнёрская программа' },
 } as const
 
-/** Where each place lives, relative to APP. */
+/** Where each place lives, relative to APP, in the unprefixed (English) form. */
 export const PLACE_PATHS = { workspace: '/workspace', referral: '/affiliate' } as const
+
+export type Place = keyof typeof PLACE_PATHS
+
+/** The language prefix the site writes into a path: English is unprefixed, Russian is under `/ru`. */
+const ROUTE_PREFIX = { en: '', ru: '/ru' } as const
+
+/**
+ * The full URL of a place in the product, in the reader's language. The site serves every route
+ * twice — `/workspace` and `/ru/workspace` — so a Russian page links the Russian one rather than
+ * sending a Russian reader to the English screen. `home` is the landing page: `/` in English,
+ * `/ru` (no trailing slash, as the site writes it) in Russian. Mirrors `applyLangPrefix` in the
+ * site's `src/constants/routeLocales.ts`.
+ */
+export const placeUrl = (lang: ChromeLocale, place: Place | 'home'): string => {
+  const path = place === 'home' ? '/' : PLACE_PATHS[place]
+  if (path === '/') return lang === 'ru' ? `${APP}${ROUTE_PREFIX.ru}` : `${APP}/`
+  return `${APP}${ROUTE_PREFIX[lang]}${path}`
+}
 
 /**
  * Where the header's social links go. Here rather than in config.ts because check-layout.mjs needs

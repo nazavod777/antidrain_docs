@@ -188,4 +188,13 @@ const label = computed(() => LABEL_PREFIX + TARGET_LABELS[target.value])
     padding: 0 12px;
   }
 }
+
+/* A touch screen at 960px or wider (a tablet in landscape, a touch laptop) is still a touch
+   screen, and the width rule above no longer applies there. The visual box may stay 32px
+   for a mouse, so only the hit box grows: `min-height` keeps whatever the width rule set. */
+@media (pointer: coarse) {
+  .lang-toggle {
+    min-height: 44px;
+  }
+}
 </style>

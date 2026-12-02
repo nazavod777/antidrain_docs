@@ -113,8 +113,8 @@ The affiliate can receive a payout in these cases:
 - **Transfer by signature (Permit)** in either of its modes, since the token fee applies to both
 - DeBank/Bundler token transfer when that route applies fee split
 - DeBank native transfer-all, which is added when a selected pool pays out the native coin: the native balance is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
-- The native coin a **Transfer assets** rescue returns from the compromised wallet to the gas wallet at the end: it is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
-- **Transfer assets** / **Withdraw from protocols (DeBank)** calls with native service fee, such as raw calls, NFT/pool actions, or other fee-bearing operations
+- The native coin a **Transaction builder** rescue returns from the compromised wallet to the gas wallet at the end: it is swept with the same percentage split, so the affiliate share is taken out of it whenever there is a balance large enough to split
+- **Transaction builder** / **Withdraw from protocols (DeBank)** calls with native service fee, such as raw calls, NFT/pool actions, or other fee-bearing operations
 
 The affiliate does not receive a payout if:
 

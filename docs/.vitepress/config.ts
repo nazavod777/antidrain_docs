@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs'
-import { defineConfigWithTheme, type DefaultTheme, type MarkdownOptions } from 'vitepress'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { defineConfigWithTheme, type DefaultTheme, type HeadConfig, type MarkdownOptions, type PageData } from 'vitepress'
 import {
-  APP,
   CODE_COPY_TITLE,
   PLACES,
-  PLACE_PATHS,
   RU_CHROME_LABELS,
   RU_LANG_MENU_LABEL,
   RU_SEARCH_KEY_LABELS,
@@ -14,13 +13,21 @@ import {
   chromeLabelsPlugin,
   localeOfSource,
   permalinkLabel,
+  placeUrl,
   type ChromeLabels,
 } from './chromeLabels'
 import { slugify } from './slugify'
 import { THEME_FILES, readPageColour } from './scripts/check-contrast.mjs'
 import { GROUPS, LABELS, LOCALES, type Locale } from './pages'
+import { alternatesFor, classifySource, discoveryFiles, jsonLdForPage, mirrorUrl, serializeJsonLd } from './discovery'
 
 const SITE = 'https://docs.antidrain.me'
+
+/** The indexable pages' robots directive: the full snippet and image preview, no cap on either. */
+const INDEXABLE_ROBOTS = 'index, follow, max-image-preview:large, max-snippet:-1'
+
+/** A sitemap URL (`en/faq/`, `en/`, `''` for the root) as the source path `alternatesFor` reads. */
+const sitemapSource = (url: string) => (url === '' ? 'index.md' : url.endsWith('/') ? `${url}index.md` : `${url}.md`)
 
 // GROUPS and LABELS live in ./pages.ts, which check-urls.mjs, check-layout.mjs
 // and check-slugs.mjs also read. Importing it here is what makes those three
@@ -144,10 +151,10 @@ function localiseCodeCopyTitle(md: MarkdownIt) {
   }
 }
 
-const workspaceNav = (lang: Locale) => [{ text: PLACES[lang].openWorkspace, link: `${APP}${PLACE_PATHS.workspace}` }]
+const workspaceNav = (lang: Locale) => [{ text: PLACES[lang].openWorkspace, link: placeUrl(lang, 'workspace') }]
 
 const footerFor = (lang: Locale) => ({
-  message: `<a href="${APP}">antidrain.me</a> · <a href="${APP}${PLACE_PATHS.workspace}">${PLACES[lang].workspace}</a> · <a href="${APP}${PLACE_PATHS.referral}">${PLACES[lang].referral}</a>`,
+  message: `<a href="${placeUrl(lang, 'home')}">antidrain.me</a> · <a href="${placeUrl(lang, 'workspace')}">${PLACES[lang].workspace}</a> · <a href="${placeUrl(lang, 'referral')}">${PLACES[lang].referral}</a>`,
   copyright: 'AntiDrain',
 })
 
@@ -156,7 +163,9 @@ const OG_IMAGE_ALT = 'AntiDrain Docs — how to rescue assets from a compromised
 
 const social = {
   telegram: 'M21.8 4.6 18.5 20c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L5.9 13.5 1 12c-1-.3-1-1 .2-1.5L20.4 3.1c.9-.3 1.7.2 1.4 1.5Z',
-  x: 'M18.9 2h3.3l-7.2 8.2L23.5 22h-6.6l-5.2-6.8L5.8 22H2.5l7.7-8.8L2 2h6.8l4.7 6.2L18.9 2Zm-1.2 17.9h1.8L7.8 4H5.9l11.8 15.9Z',
+  // The glyph spans x = 1.25 … 22.75, so its ink is centred on the 24-unit viewBox (12). The mark
+  // as first drawn spanned 2 … 23.5 and sat 0.75 units right of centre in its 44px hit box.
+  x: 'M18.15 2h3.3l-7.2 8.2L22.75 22h-6.6l-5.2-6.8L5.05 22H1.75l7.7-8.8L1.25 2h6.8l4.7 6.2L18.15 2Zm-1.2 17.9h1.8L7.05 4H5.15l11.8 15.9Z',
 }
 
 const socialLinks = [
@@ -205,6 +214,32 @@ const search = {
   },
 } as const
 
+/**
+ * The head tags only a crawler reads, for one page: the indexable robots directive, the structured
+ * data and — on every page but the root picker, which has no mirror — the pointer to the page's
+ * Markdown mirror. Returned as route-managed head data for `transformPageData`.
+ *
+ * Only the FAQ's JSON-LD is built from the page's text, so only it is read from disk, from the
+ * authored path VitePress keeps in `pageData.filePath` (the rewritten `relativePath` names no file).
+ */
+function discoveryHeadFor(pageData: PageData, srcDir: string): HeadConfig[] {
+  const head: HeadConfig[] = [['meta', { name: 'robots', content: INDEXABLE_ROBOTS }]]
+  const source = classifySource(pageData.relativePath)
+  if (source?.kind === 'page') {
+    head.push(['link', { rel: 'alternate', type: 'text/markdown', href: mirrorUrl(source.lang, source.slug) }])
+  }
+  const markdown = source?.kind === 'page' && source.slug === 'faq' ? readFileSync(join(srcDir, pageData.filePath), 'utf8') : undefined
+  const graph = jsonLdForPage({
+    relativePath: pageData.relativePath,
+    title: pageData.frontmatter.title ?? pageData.title,
+    description: pageData.frontmatter.description ?? pageData.description,
+    lastUpdated: pageData.lastUpdated,
+    markdown,
+  })
+  if (graph) head.push(['script', { type: 'application/ld+json' }, serializeJsonLd(graph)])
+  return head
+}
+
 export default defineConfigWithTheme<DocsThemeConfig>({
   title: 'AntiDrain Docs',
   description: 'Documentation for AntiDrain EVM wallet rescue workflows.',
@@ -216,7 +251,18 @@ export default defineConfigWithTheme<DocsThemeConfig>({
   // the light theme is reachable.
   appearance: 'dark',
   lastUpdated: true,
-  sitemap: { hostname: SITE },
+  sitemap: {
+    hostname: SITE,
+    // VitePress groups pages into hreflang sets by file name under each locale folder, and the root
+    // picker's `index.md` shares that name with both locale indexes — so it grouped three pages and
+    // wrote `hreflang="en"` twice on the English home. The same function that writes each page's
+    // `<link rel="alternate">` writes its sitemap alternates, so the two cannot disagree again.
+    transformItems: (items) =>
+      items.map((item) => {
+        const alternates = alternatesFor(sitemapSource(item.url))
+        return alternates ? { ...item, links: Object.entries(alternates).map(([lang, url]) => ({ lang, url })) } : item
+      }),
+  },
 
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: '64x64' }],
@@ -240,11 +286,10 @@ export default defineConfigWithTheme<DocsThemeConfig>({
 
   // Per-page canonical, og:title and og:description. The old build stamped one
   // og:title on all 26 pages.
-  transformPageData(pageData) {
+  transformPageData(pageData, { siteConfig }) {
     const path = pageData.relativePath.replace(/((^|\/)index)?\.md$/, '$2')
     const title = pageData.frontmatter.title ?? pageData.title
     const description = pageData.frontmatter.description ?? pageData.description
-    const locale = /^(ru|en)\//.exec(pageData.relativePath)?.[1]
 
     pageData.frontmatter.head ??= []
     pageData.frontmatter.head.push(
@@ -260,16 +305,48 @@ export default defineConfigWithTheme<DocsThemeConfig>({
       )
     }
 
-    // The RU and EN trees are 1:1, so every localised page has a counterpart.
-    // Declaring both plus x-default stops search engines treating the two as
-    // duplicates and lets them serve the right language.
-    if (locale) {
-      const counterpart = path.replace(/^(ru|en)\//, '')
-      pageData.frontmatter.head.push(
-        ['link', { rel: 'alternate', hreflang: 'ru', href: `${SITE}/ru/${counterpart}` }],
-        ['link', { rel: 'alternate', hreflang: 'en', href: `${SITE}/en/${counterpart}` }],
-        ['link', { rel: 'alternate', hreflang: 'x-default', href: `${SITE}/` }],
-      )
+    // The RU and EN trees are 1:1, so every localised page has a counterpart. Declaring both plus
+    // x-default stops search engines treating the two as duplicates and lets them serve the right
+    // language. The sitemap's alternates come from the same function — see `sitemap` above.
+    const alternates = alternatesFor(pageData.relativePath)
+    if (alternates) {
+      for (const [hreflang, href] of Object.entries(alternates)) {
+        pageData.frontmatter.head.push(['link', { rel: 'alternate', hreflang, href }])
+      }
+    }
+
+    // What only a crawler reads — the robots directive, the structured data and the pointer to the
+    // page's Markdown mirror — is route-managed head data too, for the same reason as the tags above:
+    // VitePress's client router diffs `frontmatter.head` on every navigation, so a reader who goes
+    // from the root picker to the FAQ and on to Safety has the previous page's JSON-LD removed and
+    // the next one's added, instead of keeping the first page's graph for the whole session. Tags
+    // written by `transformHead` are pre-rendered only and never touched again. This mutates the
+    // in-memory page data at build time; the `.md` frontmatter on disk stays `title` and `description`.
+    pageData.frontmatter.head.push(...discoveryHeadFor(pageData, siteConfig.srcDir))
+  },
+
+  /**
+   * The 404 is `noindex` and carries nothing else — structured data on a page that says "not found"
+   * would describe a page that is not there. VitePress renders it from a fixed page-data stub that
+   * never passes through `transformPageData`, so its robots tag is the one head tag that has to be
+   * written here, by its source name `404.md`. Every other page's discovery tags are route-managed
+   * (see `discoveryHeadFor`).
+   */
+  transformHead({ page }) {
+    return page === '404.md' ? [['meta', { name: 'robots', content: 'noindex, nofollow' }]] : []
+  },
+
+  /**
+   * The Markdown mirrors and the two llms files, written beside the pages they describe. After the
+   * build, not during it: they are plain text derived from the sources, and VitePress would take
+   * `public/` files only as they stood before it started.
+   */
+  buildEnd(siteConfig) {
+    const files = discoveryFiles((relativePath) => readFileSync(join(siteConfig.srcDir, relativePath), 'utf8'))
+    for (const [relativePath, text] of Object.entries(files)) {
+      const target = join(siteConfig.outDir, relativePath)
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, text)
     }
   },
 

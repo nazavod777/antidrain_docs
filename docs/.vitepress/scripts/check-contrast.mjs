@@ -448,12 +448,44 @@ export const assertContrast = ({ tokens }) => {
       // links, the doc footer, the flyout — so it is text, and the bridge must not point it at a
       // fill.
       check(`${themeName} link hover text (--vp-c-brand-2) on ${s}`, token('vp-c-brand-2'), bg, BODY)
+      // The theme switch's track is a control boundary. VitePress draws it in --vp-input-border-color
+      // on the page, the drawer's row and the flyout, so it is the surfaces' 3:1 and not the
+      // decorative hairline's 1.2–1.3:1.
+      check(`${themeName} switch track border (--vp-input-border-color) on ${s}`, token('vp-input-border-color'), bg, NON_TEXT)
     }
 
     // Accent-filled control: the ink must be readable at rest and on hover.
     const ink = color('text-on-accent')
     check(`${themeName} on-accent ink on accent`, ink, color('accent'), BODY)
     check(`${themeName} on-accent ink on accent-hover`, ink, color('accent-hover'), BODY)
+
+    // The primary CTA: the site's own fill, hover and ink, as VitePress reads them for the brand
+    // button — so a bridge that pointed one state back at the accent fill is caught both by alias
+    // and by contrast.
+    for (const [alias, expected] of [
+      ['vp-button-brand-bg', 'var(--color-cta-bg)'],
+      ['vp-button-brand-text', 'var(--color-cta-text)'],
+      ['vp-button-brand-hover-bg', 'var(--color-cta-hover)'],
+      ['vp-button-brand-hover-text', 'var(--color-cta-text)'],
+      ['vp-button-brand-active-bg', 'var(--color-cta-bg)'],
+      ['vp-button-brand-active-text', 'var(--color-cta-text)'],
+    ]) {
+      const actual = palette[alias]?.trim()
+      if (actual !== expected) {
+        failures.push(`${themeName} CTA alias --${alias} is ${JSON.stringify(actual)}, expected ${expected}`)
+      }
+    }
+    for (const [state, text, bg] of [
+      ['rest', 'vp-button-brand-text', 'vp-button-brand-bg'],
+      ['hover', 'vp-button-brand-hover-text', 'vp-button-brand-hover-bg'],
+      ['active', 'vp-button-brand-active-text', 'vp-button-brand-active-bg'],
+    ]) {
+      check(`${themeName} CTA ink (--${text}) on its ${state} fill (--${bg})`, token(text), token(bg), BODY)
+    }
+
+    // The switch's knob takes the control-boundary ring on a track that is the hairline colour; the
+    // ring is what tells the knob from the track, so it needs 3:1 against that fill.
+    check(`${themeName} switch knob ring (--color-border-control) on the track (--vp-input-switch-bg-color)`, color('border-control'), token('vp-input-switch-bg-color'), NON_TEXT)
 
     // Callout: the mono title sits on the family's -dim surface. The site writes it as a flat step of
     // its own (Variant C), measured as it is; a tint composed from the triplet is still read, at the
@@ -941,7 +973,7 @@ function expectFailure(handler, expectedFragment, description) {
 
 /** Two themes x (4 surfaces x (6 text + accent text + focus ring + link hover) + 2 inks + 4 callout
  *  titles + code link hover + the search border). A drop here means a rule stopped being measured. */
-const EXPECTED_PAIRS = 2 * (4 * 9 + 2 + 4 + 1 + 1)
+const EXPECTED_PAIRS = 2 * (4 * 10 + 2 + 3 + 1 + 4 + 1 + 1)
 
 function runSelfTest() {
   // The maths first: black on white is WCAG's 21:1 ceiling, and a colour against itself is the 1:1
@@ -1046,6 +1078,18 @@ function runSelfTest() {
     'color-accent': '#ffffff',
     'color-accent-hover': '#ffffff',
     'color-text-on-accent': '#000000',
+    'color-cta-bg': '#ffffff',
+    'color-cta-hover': '#ffffff',
+    'color-cta-text': '#000000',
+    'color-border-control': '#ffffff',
+    'vp-input-border-color': 'var(--color-border-control)',
+    'vp-input-switch-bg-color': '#000000',
+    'vp-button-brand-bg': 'var(--color-cta-bg)',
+    'vp-button-brand-text': 'var(--color-cta-text)',
+    'vp-button-brand-hover-bg': 'var(--color-cta-hover)',
+    'vp-button-brand-hover-text': 'var(--color-cta-text)',
+    'vp-button-brand-active-bg': 'var(--color-cta-bg)',
+    'vp-button-brand-active-text': 'var(--color-cta-text)',
     'color-focus-ring': 'var(--color-accent-text)',
     'focus-ring': '2px solid var(--color-focus-ring)',
     'color-danger-rgb': '255, 255, 255',
@@ -1076,6 +1120,14 @@ function runSelfTest() {
     [{ light: { 'color-accent': '#010101' } }, 'light on-accent ink on accent: 1.01:1', 'a light-theme accent that swallowed its own ink'],
     // The hover fill is measured as itself, not as the resting fill.
     [{ dark: { 'color-accent-hover': '#010101' } }, 'dark on-accent ink on accent-hover: 1.01:1', 'an accent hover fill that swallows the ink'],
+    // The CTA states, each as VitePress reads it for the brand button.
+    [{ dark: { 'color-cta-bg': '#010101' } }, 'dark CTA ink (--vp-button-brand-text) on its rest fill (--vp-button-brand-bg): 1.01:1', 'a CTA fill that swallows its ink'],
+    [{ light: { 'color-cta-hover': '#010101' } }, 'light CTA ink (--vp-button-brand-hover-text) on its hover fill (--vp-button-brand-hover-bg): 1.01:1', 'a CTA hover fill that swallows its ink'],
+    [{ dark: { 'vp-button-brand-bg': 'var(--color-accent)' } }, 'dark CTA alias --vp-button-brand-bg is "var(--color-accent)", expected var(--color-cta-bg)', 'a brand CTA fill pointed back at the accent palette'],
+    [{ dark: { 'vp-button-brand-active-bg': 'var(--color-accent-text)', 'color-accent-text': '#010101' } }, 'dark CTA ink (--vp-button-brand-active-text) on its active fill (--vp-button-brand-active-bg): 1.01:1', 'a CTA pressed state pointed back at another fill'],
+    // The switch: the track border at 3:1 on every surface, and the knob's ring against the track.
+    [{ dark: { 'vp-input-border-color': 'var(--color-border)', 'color-border': '#0a0a0a' } }, 'dark switch track border (--vp-input-border-color) on bg-primary: 1.0', 'a switch border left on the decorative hairline'],
+    [{ dark: { 'vp-input-switch-bg-color': '#fefefe' } }, 'dark switch knob ring (--color-border-control) on the track (--vp-input-switch-bg-color): 1.0', 'a knob ring that melts into its track'],
     [{ dark: { 'color-text-on-accent': '#fefefe' } }, 'dark on-accent ink on accent: 1.0', 'an on-accent ink read from the theme that matches its fill'],
     [{ dark: { 'color-text-secondary': '#fff' } }, 'dark text-secondary on bg-primary: unparseable colour', 'a shorthand hex'],
     [{ drop: 'color-text-muted' }, 'dark text-muted on bg-primary: unparseable colour — --color-text-muted is not declared', 'a token that is not declared'],

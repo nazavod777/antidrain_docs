@@ -20,7 +20,7 @@ Depending on the network and available assets, you can:
 
 ## How to Withdraw Native Balance
 
-1. Open the workspace: `https://antidrain.me/workspace`.
+1. Open the workspace: `https://www.antidrain.me/workspace`.
 2. Go to Gas Wallet Asset Withdrawal on the **Gas wallet** step.
 3. Enter the recipient — usually your safe address.
 4. Click Withdraw.

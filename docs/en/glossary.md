@@ -23,15 +23,15 @@ A wallet whose private key or seed phrase may have reached someone else. Such a 
 
 ### Drainer
 
-Software that automatically moves funds out of a wallet it has access to. It works faster than a person and reacts to anything that arrives.
+Software that automatically moves funds out of a wallet it has access to. It works faster than a person and reacts to anything that arrives. It is also called a sweeper bot.
 
 ### Safe address {#recipient}
 
-The address the rescued assets will arrive at, entered on the workspace's third step, **Where to send**. Every rescue method delivers there. It must be new and derived from a different seed phrase — see [Before You Start](/en/prepare). Older versions of the site called it the recipient.
+The address the rescued assets will arrive at, entered on the workspace's third step, **Where to send**. Every rescue method that moves assets delivers there by default (except **Transaction builder** rows with their own recipient and **Custom Transaction**). It must be new and derived from a different seed phrase — see [Before You Start](/en/prepare).
 
 ### Gas wallet {#donor-wallet}
 
-A separate clean wallet that pays only for gas and sends the rescue, created on the workspace's fourth step, **Gas wallet**. It exists because topping up a compromised wallet is not an option. The rescued assets go to the safe address, not here. Older versions of the site called it the donor wallet — see [Gas Wallet](/en/donor-wallet).
+A separate clean wallet that pays gas, any attached native value and any applicable native service fee, and sends the rescue, created on the workspace's fourth step, **Gas wallet**. It exists because topping up a compromised wallet is not an option. The rescued assets go to the safe address, not here (apart from leftover native coin swept from a compromised wallet during a **Transaction builder** batch) — see [Gas Wallet](/en/donor-wallet).
 
 ## Networks and Transactions
 
@@ -65,7 +65,7 @@ A trial run of the transaction without sending it: the site shows what would hap
 
 ### Transaction plan
 
-The assembled set of data to be sent, prepared on the **Check** step. It is valid for at most five minutes from when it is ready — that is, from when the top-up screen opens after **Proceed to Fund Gas Wallet**; the time the site spends reading the network to prepare it does not count. A deadline the plan already carries keeps running during that time, though, so the time left can be shorter. Gas prices and balances go stale in that time, so an expired plan has to be prepared again. A **Transfer by signature (Permit)** plan can run out sooner, because it cannot outlast the Permit signatures it carries: it stops being sendable shortly before the earliest of them expires. The steps after **Check** count down the exact time left.
+The assembled set of data to be sent, prepared on the **Check** step. It is valid for at most ten minutes from when it is ready — that is, from when the top-up screen opens after **Proceed to Fund Gas Wallet**; the time the site spends reading the network to prepare it does not count. A deadline the plan already carries keeps running during that time, though, so the time left can be shorter. Gas prices and balances go stale in that time, so an expired plan has to be prepared again. A **Transfer by signature (Permit)** plan can run out sooner, because it cannot outlast the Permit signatures it carries: it stops being sendable shortly before the earliest of them expires. The steps after **Check** count down the exact time left.
 
 ### Broadcast
 
@@ -109,11 +109,11 @@ A mechanism that makes an ordinary wallet execute code at a given address. Usefu
 
 ### Rescue method
 
-How a rescue moves the assets, chosen on the workspace's second step, **What to rescue**. There are four: **Remove delegation**, **Transfer assets**, **Transfer by signature (Permit)** and **Withdraw from protocols (DeBank)**. The site recommends one once it has checked the wallets — see [Rescue Methods](/en/rescue-actions).
+How a rescue moves the assets, chosen on the workspace's second step, **What to rescue**. There are four: **Remove delegation**, **Transaction builder**, **Transfer by signature (Permit)** and **Withdraw from protocols (DeBank)**. The site recommends one once it has checked the wallets — see [Rescue Methods](/en/rescue-actions).
 
 ### Added by hand
 
-An asset you entered yourself with **Add by hand** on the **What to rescue** step, rather than one **Find assets** found. NFTs, and tokens DeBank does not list, are always added this way, and they are moved by **Transfer assets**.
+An asset you entered yourself with **Add by hand** on the **What to rescue** step, rather than one **Find assets** found. NFTs, and tokens DeBank does not list, are always added this way, and they are moved by **Transaction builder**.
 
 ### Bundler
 

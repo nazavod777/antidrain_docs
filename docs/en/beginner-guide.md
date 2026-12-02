@@ -16,7 +16,7 @@ The basic idea is simple: add the compromised wallet, choose what to rescue and 
 Before you start, prepare:
 
 - A clean browser without unnecessary extensions
-- The correct site links: the workspace is `https://antidrain.me/workspace`, the docs are `https://docs.antidrain.me`
+- The correct site links: the workspace is `https://www.antidrain.me/workspace`, the docs are `https://docs.antidrain.me`
 - A new wallet for your safe address, where rescued funds should arrive
 - The networks where your assets are located, such as Ethereum, BNB Chain, Base, or Arbitrum
 - Token or NFT contract addresses, if you already know what you need to rescue
@@ -52,7 +52,7 @@ The workspace recommends a method on its second step, **What to rescue**, once i
 
 Choose **Remove delegation** if the site shows an active [EIP-7702 delegation](/en/glossary#eip-7702-delegation) and you need to remove it. This removes delegated code, but it does not make the old private key safe again, and it moves nothing.
 
-Choose **Transfer assets** if you know which tokens, NFTs or coins to move. **Find assets** can list the tokens for you; an NFT needs its contract address and number, added with **Add by hand**.
+Choose **Transaction builder** if you know which tokens, NFTs or coins to move. **Find assets** can list the tokens for you; an NFT needs its contract address and number, added with **Add by hand**.
 
 For an ordinary token this is the clearest manual path. Ordinary tokens are the [ERC-20](/en/glossary#erc-20) standard: USDT, USDC and most others.
 
@@ -66,7 +66,7 @@ If you do not know what to choose, take the recommendation and start small: find
 
 ## Low-Risk Order of Actions
 
-1. Open `https://antidrain.me/workspace`.
+1. Open `https://www.antidrain.me/workspace`.
 2. Select the correct network at the top of the site.
 3. On **Compromised wallets**, paste the key of each compromised wallet.
 4. On **What to rescue**, choose a method and add only the assets it needs.

@@ -17,14 +17,14 @@ The gas wallet:
 - Sends the prepared rescue, whichever method you chose
 - Can withdraw its own leftover assets through Gas Wallet Asset Withdrawal
 
-It does not receive the rescued assets. They go to the safe address you entered on the step before, **Where to send** — with every method, Permit and DeBank included. The one thing that can come back to the gas wallet is the network's coin left on a compromised wallet when a **Transfer assets** rescue runs: the top-up screen lists it with its service fee.
+It does not receive the rescued assets. They go to the safe address you entered on the step before, **Where to send** — with every method that uses it, Permit and DeBank included (except **Transaction builder** rows with their own **Recipient Address**, or a **Custom Transaction**, whose target and calldata decide where assets go). The one thing that can come back to the gas wallet is the network's coin left on a compromised wallet when a **Transaction builder** rescue runs: the top-up screen lists it with its service fee.
 
 ## How to Create a Gas Wallet {#how-to-create-a-donor}
 
-1. Open `https://antidrain.me/workspace` and go through the first three steps.
+1. Open `https://www.antidrain.me/workspace` and go through the first three steps.
 2. On the fourth step, **Gas wallet**, press **Generate Wallet**.
 3. Press **Export Backup** and save the file.
-4. Check that the file really is saved, then tick *I saved the backup file and can restore the wallet from it*. The next step stays locked until it is ticked.
+4. Check that the file really is saved, tick *I saved the backup file and can restore the wallet from it*, and press **Go to Check**. The next step stays locked until the box is ticked.
 5. Fund the gas wallet only when the site shows the required amount, on the last step.
 
 If this browser is already holding a gas wallet, **Generate Wallet** does not add a second one — it writes the new wallet over the stored one. A dialog opens first, and if a rescue has already been sent from this tab the site can hold that dialog back. Read [How to Replace the Gas Wallet](#how-to-replace-the-donor-wallet) before you press it.
@@ -182,7 +182,7 @@ The reverse also holds longer than people expect: the check keeps applying on th
 
 ::: tip Wait for the Top-Up Calculation
 
-You do not need to fund the gas wallet with a large amount in advance. Wait for the last step, **Top up and send**: its **Fund Gas Wallet** panel shows the calculated required amount.
+You do not need to fund the gas wallet with a large amount in advance. Wait for the last step, **Top up and send**: its **Fund Gas Wallet** panel shows the calculated required amount along with the gas wallet address and its [QR code](/en/simulation-funding-sending#fund-donor) for topping up from another device.
 
 :::
 

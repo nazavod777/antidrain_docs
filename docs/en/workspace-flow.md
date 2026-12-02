@@ -25,7 +25,7 @@ Here you see what each compromised wallet holds and choose how to rescue it.
 The **Advice** box recommends one of the four methods and says why. You choose the method under **How to rescue**:
 
 - **Remove delegation** — cancels the attacker's EIP-7702 delegation and moves nothing;
-- **Transfer assets** — moves tokens, NFTs and coins in one transaction;
+- **Transaction builder** — moves tokens, NFTs and coins, and runs any contract call you need — all in one transaction;
 - **Transfer by signature (Permit)** — moves tokens that accept a signed permit;
 - **Withdraw from protocols (DeBank)** — withdraws deposits from DeFi protocols.
 
@@ -33,13 +33,13 @@ Each method then shows what it will move, and you pick or fill in the assets the
 
 ## 3. Where to send
 
-Enter the **Safe address**: a wallet only you control, where the rescued assets go. Every method delivers there.
+Enter the **Safe address**: a wallet only you control, where the rescued assets go. Every method that moves assets delivers there by default.
 
 The site checks the address before you can go on. It refuses one of your compromised wallets, the zero address and the contract of a token you are rescuing. If the address is a smart contract or a delegated wallet, it explains the risk and asks you to confirm before you go on.
 
 **Remove delegation** moves nothing, so with that method this step only says *This rescue moves nothing, so no address is needed.* and counts as done.
 
-The same happens with **Transfer assets** when every transfer on **What to rescue** names a recipient of its own. Then the step says *No row in this batch uses a safe address from this step: each one names where it goes. So none is needed here.* and counts as done as well.
+The same happens with **Transaction builder** when every transaction on **What to rescue** names a recipient of its own. Then the step says *No row in this batch uses a safe address from this step: each one names where it goes. So none is needed here.* and counts as done as well.
 
 ## 4. Gas wallet {#1-donor-wallet}
 

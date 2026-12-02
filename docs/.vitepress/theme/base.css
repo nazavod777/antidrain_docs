@@ -127,11 +127,21 @@ button:focus-visible:focus-visible {
  * accessibility override has to beat every author rule, including VitePress's
  * own component transitions. Same blanket the site ships. Everywhere else,
  * specificity is enough.
+ *
+ * The one place the universal selector is not enough is VitePress's theme switch.
+ * It writes `transition: … 0.25s !important` on the track, the knob and the
+ * sun/moon glyphs, and between two `!important` declarations the more specific
+ * selector wins, not the later one — `*` has none, so the switch kept animating.
+ * Those three are named here at a specificity (0,5,0) that outranks the heaviest of
+ * them, the dark-mode glyph rule at (0,4,0). Same declarations, same blanket: no
+ * second `!important` is added, only a longer selector list in front of the same five.
  */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  .VPSwitch.VPSwitch.VPSwitch.VPSwitch,
+  .VPSwitch.VPSwitch.VPSwitch.VPSwitch :is(.check, [class^='vpi-']) {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;

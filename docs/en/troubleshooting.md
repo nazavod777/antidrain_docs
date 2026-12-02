@@ -133,7 +133,7 @@ An older dispatcher may report only `ERC20TransferFailed`: the token's original 
 
 A newer token transfer can return a written reason or an error code. Standard error text and panic codes may be decoded; a custom error code may match names in the site's local reference list, but even one match is only a clue, not proof of the token's reason. A token can also return `false` instead of reverting. If it gives no reason, do not infer one from the balance or the error code. A message about a blocked sender or recipient cannot tell you which address is blocked.
 
-If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer on **What to rescue** (**Transfer assets**), turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
+If the token **explicitly** reports insufficient vested funds, the displayed balance may include tokens that cannot yet be transferred. In the ERC-20 transfer on **What to rescue** (**Transaction builder**), turn off **max** and enter an amount you know is unlocked, **before** the service fee is deducted. Run the simulation again. If you do not know the unlocked amount, do not guess or use **Continue Anyway** to force the send.
 
 ## The Plan Was Stopped Over Gas
 
@@ -152,7 +152,7 @@ The transaction plan is valid only for a limited time. This prevents old gas and
 
 What to do:
 
-1. return to **Check** — on the top-up and send screens the **Return to Check and approve again** button beside the message takes you there;
+1. return to **Check** — on the top-up and send screens the **Return to Check and approve again** button beside the message takes you there, discarding the expired simulation result while keeping your entered wallets, assets and addresses;
 2. run simulation again;
 3. approve the new plan by pressing **Proceed to Fund Gas Wallet**;
 4. check the top-up screen again;

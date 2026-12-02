@@ -1,7 +1,7 @@
 /**
  * Regenerates the UI screenshots used in the docs.
  *
- * The docs name interface elements constantly ("press Add a transfer",
+ * The docs name interface elements constantly ("press Add a transaction",
  * "paste the safe address"), so a reader needs to see the screen. Hand-taken
  * screenshots go stale silently, which is why this is a script: after a site
  * redesign, `npm run screenshots` is the whole update.
@@ -119,8 +119,8 @@ const labels = {
     walletsChecked: 'Кошельки проверены', // cw.statusChecked
     stepAssets: 'Что спасаем', // steps.assets
     adviceNothing: 'Спасать нечего — ничего не найдено.', // ra.adviceNothing
-    methodTransfer: 'Перевести активы', // ra.methodCustomBatch
-    addTransfer: 'Добавить перевод', // ra.cbAddRow
+    methodTransactionBuilder: 'Конструктор транзакций', // ra.methodCustomBatch
+    addTransaction: 'Добавить транзакцию', // ra.cbAddRow
     txErc20: 'Перевод токенов (ERC-20)', // ctx.erc20
     txErc721: 'Перевод NFT (ERC-721)', // ctx.erc721
     txErc1155: 'Перевод мульти-токена (ERC-1155)', // ctx.erc1155
@@ -139,8 +139,8 @@ const labels = {
     walletsChecked: 'Wallets checked', // cw.statusChecked
     stepAssets: 'What to rescue', // steps.assets
     adviceNothing: 'Nothing to rescue was found.', // ra.adviceNothing
-    methodTransfer: 'Transfer assets', // ra.methodCustomBatch
-    addTransfer: 'Add a transfer', // ra.cbAddRow
+    methodTransactionBuilder: 'Transaction builder', // ra.methodCustomBatch
+    addTransaction: 'Add a transaction', // ra.cbAddRow
     txErc20: 'Transfer Tokens (ERC-20)', // ctx.erc20
     txErc721: 'Transfer NFT (ERC-721)', // ctx.erc721
     txErc1155: 'Transfer NFT (ERC-1155)', // ctx.erc1155
@@ -156,7 +156,7 @@ const labels = {
 }
 
 /**
- * The four transfer kinds in the «Transfer assets» method's type picker, in the
+ * The four transaction types in the «Transaction builder» method's type picker, in the
  * order it renders them (AddEntryControl.tsx ENTRY_TYPES), with the label each
  * chip carries.
  */
@@ -308,8 +308,8 @@ function runSelfTest() {
     throw new Error('Screenshot self-test failed: the label set changed size without this test noticing')
   }
   expectFailure(
-    () => assertLabelParity({ ...labels, en: { ...labels.en, addTransfer: undefined } }, LANGS),
-    'labels.en.addTransfer is empty',
+    () => assertLabelParity({ ...labels, en: { ...labels.en, addTransaction: undefined } }, LANGS),
+    'labels.en.addTransaction is empty',
     'a locale that lost one of the strings the run clicks',
   )
   expectFailure(
@@ -482,17 +482,17 @@ async function walkLocale(page, url, lang, capture) {
   await waitForState(lang, page.locator('.net-stats__value--placeholder'), 'the network stats', { state: 'detached' })
   await capture('04-header', page.locator('.header').first())
 
-  // 5. «Transfer assets», one frame per transfer kind. The card's label is
+  // 5. «Transaction builder», one frame per transaction type. The card's label is
   //    clicked, as a person does: the radio inside it is visually hidden. The
   //    rows of the method's own editor are used, not «Added by hand», which
   //    offers the same picker above the methods.
-  await page.locator('.ra-methods').getByText(text.methodTransfer, { exact: true }).click()
+  await page.locator('.ra-methods').getByText(text.methodTransactionBuilder, { exact: true }).click()
   const editor = page.locator('.ra-editor').first()
-  const addTransfer = editor.getByRole('button', { name: text.addTransfer, exact: true })
+  const addTransaction = editor.getByRole('button', { name: text.addTransaction, exact: true })
   const removeTransfer = editor.getByRole('button', { name: fillLabel(text.removeEntry, { n: 1 }), exact: true })
 
   for (const [index, type] of TX_TYPES.entries()) {
-    await addTransfer.click()
+    await addTransaction.click()
     if (index === 0) {
       // The picker itself: the four kinds side by side.
       await capture('05-tx-types', editor.locator('.cwi__type-wrap').first())
@@ -512,7 +512,7 @@ async function walkLocale(page, url, lang, capture) {
   // step as done, and only a row that sends to a recipient makes the next step
   // ask for a safe address — a custom call alone leaves «Where to send» with
   // nothing to fill in.
-  await addTransfer.click()
+  await addTransaction.click()
   await editor.getByRole('button', { name: text[TX_TYPE_LABEL.erc20], exact: true }).click()
   await waitForState(lang, removeTransfer, `the ${TX_TYPES[0]} row`)
 
@@ -770,7 +770,7 @@ async function renderAll(staging) {
       const capture = async (name, target) => {
         // The pointer rests where the last click left it, which is often on
         // the control that just replaced the clicked one (the type picker opens
-        // under "Add a transfer"). Whether that hover is drawn yet is a race,
+        // under "Add a transaction"). Whether that hover is drawn yet is a race,
         // so the pointer is parked on the header's empty corner before every shot.
         await page.mouse.move(0, 0)
         await blurSecrets(page)

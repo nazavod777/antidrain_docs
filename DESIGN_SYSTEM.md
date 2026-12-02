@@ -135,13 +135,19 @@ follows the Light terminal step now without one.
 
 ### 4. Accent-filled controls carry an accent-text border
 
+The header CTA and VitePress's brand button are filled with the site's CTA tokens —
+`--color-cta-bg`, `--color-cta-hover`, `--color-cta-text` (Surgical Jade: `#00d68f` / `#2de0a5` on
+`#052017` in Dark, `#006544` / `#005c3d` on `#ffffff` in Light) — not with `--color-accent`; the
+site reads them for its own primary buttons. The border below is still `--color-accent-text`.
+
 The border was added when the light accent fill only reached 3:1 against white
 and its hover fill was lighter still: a `--color-accent-text` border kept the
 control boundary at 3:1 at rest *and* on hover regardless of the fill. Variant
-C's fills clear that on their own — Light's `#00734d` is 5.66:1 on the page —
-and in both palettes `--color-accent-text` is the fill's own colour, so the
-border is invisible against it. It stays because it is the boundary that does
-not depend on the fill: a palette that lightens the fill again keeps its edge.
+C's CTA fills clear that on their own — Light's `--color-cta-bg` (`#006544`) is
+7.13:1 on the page while the retained `--color-accent-text` border (`#00734d`)
+is 5.66:1, and in Dark both resolve to `#00d68f`. The border stays because it is
+the boundary that does not depend on the fill: a palette that lightens the fill
+again keeps its edge.
 
 ### 5. The brand mark is inverted in light mode
 
@@ -178,14 +184,14 @@ sidebar — 1680px cost 120px of sidebar at exactly 1440px wide. VitePress's
 The vendored block already carries the site's forced-colours work: it remaps the palette onto
 system colours, and it repairs the "primary button loses its label" collision for a list of site
 component classes. That second fix **cannot** reach this repository. Its selector list is
-`.wa__btn--primary`, `.ac__withdraw` and friends, none of which exist here. The tokens on both
-halves of the collision (`--color-accent`, `--color-text-on-accent`) are the site's own, but its
-repair is scoped by selector, not by token. So `tokens.css` carries one docs-only rule below the
-deviation marker, for the one control in this theme that reproduces the pattern.
+`.wa__btn--primary`, `.ac__withdraw` and friends, none of which exist here. The tokens on both halves of the collision (`--color-cta-bg`, `--color-cta-text`, and on
+hover `--color-cta-hover`) are the site's own, but its repair is scoped by selector, not by token.
+So `tokens.css` carries one docs-only rule below the deviation marker, for the one control in this
+theme that reproduces the pattern.
 
 The control is the header CTA, `.VPNavBarMenu .VPNavBarMenuLink` in `prose.css` — the workspace
-link — built as `background: var(--color-accent); color: var(--color-text-on-accent)`. In the
-**dark** theme the remap sends the fill to `CanvasText` and the ink to `Canvas`. `Canvas` is also the colour Chromium paints its backplate behind
+link — built as `background: var(--color-cta-bg); color: var(--color-cta-text)` (hover
+`--color-cta-hover`), with `--color-accent-text` retained as the border. In the **dark** theme the remap sends the fill to `CanvasText` and the ink to `Canvas`. `Canvas` is also the colour Chromium paints its backplate behind
 every glyph, so the label is painted onto a plate of its own colour and vanishes, leaving a blank
 pill. `getComputedStyle` reports `background: CanvasText; color: Canvas` throughout — 21:1 on
 paper — so **only decoded pixels can see this**. Measured as distinct colours in the label's own
@@ -233,8 +239,16 @@ Two measured facts worth not re-discovering:
   external-link arrow as `background-color: currentColor` plus a `mask-image`, and forced colours
   rewrites every author `background-color` to `Canvas` regardless of what `currentColor` resolves
   to. Measured flat both with and without a `color` declaration aimed at it, so `tokens.css`
-  carries none. Every masked icon in the theme is affected the same way; that is a separate defect
-  class from this one and wants its own sweep.
+  carries none. Every masked icon in the theme is affected the same way — the search lens and the
+  dialog's actions, the theme switch's sun and moon, every chevron, the flyout's dots and every
+  external-link arrow, the CTA's included — and `prose.css` carries the repair for all of them
+  ("masked glyphs in forced colours"): inside `@media (forced-colors: active)` the glyph takes
+  `forced-color-adjust: none` and paints itself in a system ink, `CanvasText` for controls and
+  `LinkText` for an external-link arrow (a link's ink, and the ink of the CTA's label). It lives
+  in `prose.css`, not `tokens.css`, because the vendored region is held byte-identical to the
+  site. `check:layout`'s forced-colours pass reads the computed fill of one glyph of each kind
+  against the ink it should carry, so a glyph a VitePress upgrade adds is not covered until it is
+  listed in `FORCED_COLORS_GLYPHS`.
 
 `check:layout` protects the rule with a forced-colours pass — see `TESTING.md`.
 
@@ -340,9 +354,18 @@ from what was measured, not from what the DOM holds. See `TESTING.md`.
 - Never build a focus ring from a low-alpha colour. `check-contrast.mjs` fails
   the build on `rgba(...)`, `-dim` or `-border` inside `--focus-ring`.
 - Never remove an outline without an equally prominent replacement.
-- 44×44 minimum touch targets under `@media (pointer: coarse)`.
+- 44×44 minimum touch targets under `@media (pointer: coarse)`, and below 960px whatever the
+  pointer reports. That covers the nav's search launcher, the theme switch (the 40×22 track is
+  drawn centred inside a 44×44 button), the language toggle, the social links, the search dialog's
+  icon buttons and the code block's copy button — which is also shown without a hover there, with a
+  gutter beside the code so it never covers a line.
 - Every animation neutralised under `prefers-reduced-motion`, and the resting
-  visual restated so nothing disappears.
+  visual restated so nothing disappears. VitePress's theme switch writes its
+  transitions with `!important`, so `base.css` names it in the blanket's selector
+  list at a specificity that outranks them — the same five declarations.
+- Control boundaries are 3:1 (WCAG 1.4.11): the theme switch's track takes
+  `--color-border-control`, not the decorative hairline, and its knob carries a
+  ring in the same token.
 
 Two things about the ring are specific to this theme, and `base.css` carries the mechanism:
 
@@ -374,7 +397,9 @@ space-separated `rgb()` — fails with the token's name, and never falls back to
 the dark value. The inline-code surface may be opaque or a tint over the page,
 and is measured as whichever it is. Beyond the surfaces it measures the states VitePress reads from the
 bridge — link hover (`--vp-c-brand-2`), a link in inline code hovered, the ink
-on the accent fill at rest and hovered, each callout title on its own family's
+on the accent fill at rest and hovered, the brand button's CTA ink at rest, hovered
+and pressed, the theme switch's border on each surface and its knob ring on the
+track, each callout title on its own family's
 `-dim` surface — a flat step measured as itself, or a tint over the page at
 that family's alpha — and the selected search result's border. It is the
 analogue of the site's `checkDesignTokens.mjs` and

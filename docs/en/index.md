@@ -54,7 +54,7 @@ If you do not understand what the selected method does, do not send the transact
 ## Minimal Rescue Shape
 
 1. Prepare a new wallet for your safe address.
-2. Open the workspace: `https://antidrain.me/workspace`.
+2. Open the workspace: `https://www.antidrain.me/workspace`.
 3. Select the network where the assets are.
 4. Add the compromised wallets.
 5. Choose what to rescue and the method.

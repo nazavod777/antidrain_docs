@@ -60,10 +60,10 @@ Despite the name, this fee can arrive in the native coin. What identifies it is 
 
 Token service fee can appear in these cases:
 
-- ERC-20 token rescue in **Transfer assets** when a fee-bearing transfer is selected
+- ERC-20 token rescue in **Transaction builder** when a fee-bearing transfer is selected
 - A raw call you paste into Custom Transaction yourself that turns out to be an ordinary ERC-20 transfer: it is charged like any other token transfer, but the site cannot tell from the data alone that it really moves a token balance, so the row says it may not apply — see [When a Fee Row Says It May Not Apply](#when-a-fee-row-says-it-may-not-apply)
 - ERC-20 transfer-all, where the fee is calculated from the real balance at execution time
-- The native coin left on the compromised wallet at the end of a **Transfer assets** rescue: the last step of every such rescue sends it to your gas wallet, so change a called contract refunds to the compromised wallet is not left for the attacker. It goes through the same fee split at the same percentage, including when the change is native coin the gas wallet itself sent into the batch, and the amount is only known at execution. If you added a transfer-all of the native coin yourself, that call sends the balance to the address it names instead — your safe address, unless you entered another — with the same fee
+- The native coin left on the compromised wallet at the end of a **Transaction builder** rescue: the last step of every such rescue sends it to your gas wallet, so change a called contract refunds to the compromised wallet is not left for the attacker. It goes through the same fee split at the same percentage, including when the change is native coin the gas wallet itself sent into the batch, and the amount is only known at execution. If you added a transfer-all of the native coin yourself, that call sends the balance to the address it names instead — your safe address, unless you entered another — with the same fee
 - **Transfer by signature (Permit)**, in both of its modes: the fee applies whether the signature covers an exact amount or the balance at execution time
 - DeBank/Bundler token transfer when that route uses fee split
 - DeBank native transfer-all: this is the native side of the pool exit below rather than a route you pick, and it is added whenever a selected pool pays out the native coin. There is no mode to choose — the whole native balance is then swept through the fee split, at the same percentage as for a token, and the fee is that percentage of whatever balance is there at execution
@@ -126,7 +126,7 @@ For example, if native service fee is $10, the affiliate reward is $2.50 in the 
 
 Native service fee can appear when the service prepares a more complex call instead of a normal token fee.
 
-In **Transfer assets**:
+In **Transaction builder**:
 
 - Raw custom call without ERC-20/NFT transfer: 1 fee unit for each raw call
 - ERC-721 transfer: 1 fee unit for each NFT transfer

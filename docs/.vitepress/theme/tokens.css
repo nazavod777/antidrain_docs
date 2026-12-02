@@ -60,11 +60,12 @@
   --color-terminal-bg: #060709;
   --color-terminal-text: #d1d6e0;
 
-  /* The primary call to action is monochrome and inverted against the page, so it reads in both
-     themes without spending the accent: near-white on obsidian here, near-black on paper in Light. */
-  --color-cta-bg: #f4f5f7;
-  --color-cta-hover: #dce0e7;
-  --color-cta-text: #08090b;
+  /* The primary call to action is Surgical Jade, the one saturated fill on the page: a white fill
+     read as the page itself, so the button that starts the rescue went unnoticed. Dark ink on the
+     bright jade here (8.99:1 at rest, 10.05:1 hovered); Light inverts to white ink on a forest fill. */
+  --color-cta-bg: #00d68f;
+  --color-cta-hover: #2de0a5;
+  --color-cta-text: #052017;
 
   /* Status families. The channel triplet is the token that matters: one hue per meaning. Alpha stays
      free-form via rgba(var(--…-rgb), α) for the surfaces that still compose one, because a wrong
@@ -201,6 +202,15 @@
   --font-family: 'Golos Text Variable', 'Golos Text Fallback', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
+  /* The deposit QR's plate and ink. Constant on purpose, and the only pair in this file that is no
+     part of either theme: a camera hunts for dark modules on a light field, and a code painted in the
+     page's own palette is one a good share of reader apps decline. So the symbol is a printed label
+     laid on the card, not a surface of it. Light, `prefers-contrast` and `forced-colors` never
+     override them; `.fd__qr-svg` opts out of forced colours for the same reason (DESIGN_SYSTEM.md,
+     "Constant QR plate"). Same names and values as the extension's tokens. */
+  --qr-plate: #ffffff;
+  --qr-module: #000000;
+
   /* Three calibrated steps: 4px for what nests inside a control or sits inline in text, 6px a
      control, 8px a panel. Same at every width: a flat surface edged by a hairline needs less rounding
      than a shadowed card did to read as one object, and growing the steps at 1024 bought nothing a
@@ -334,8 +344,8 @@
   --color-border-hover: #d5d9e1;
   --color-border-control: #687080;
 
-  --color-cta-bg: #090a0d;
-  --color-cta-hover: #222630;
+  --color-cta-bg: #006544;
+  --color-cta-hover: #005c3d;
   --color-cta-text: #ffffff;
 
   /* The jade darkens to a forest step to stay copy on paper: 5.90:1 under white ink on the base,
@@ -872,7 +882,8 @@
    selector, not by token. So this is the second half of that fix, written for the one control in
    this theme that reproduces the pattern.
    `.VPNavBarMenu .VPNavBarMenuLink` (prose.css) is the header CTA — the workspace link — and it
-   is built as `background: var(--color-accent); color: var(--color-text-on-accent)`. In the dark
+   is built as `background: var(--color-cta-bg); color: var(--color-cta-text)` (hover
+   `--color-cta-hover`, border `--color-accent-text`). In the dark
    theme the vendored remap sends the first to `CanvasText` and the second to `Canvas`, which is
    also the colour Chromium paints the backplate behind every glyph — so the label is painted
    `Canvas` on a `Canvas` plate and disappears, leaving a blank pill. Measured with decoded pixels rather than computed style, because `getComputedStyle`
@@ -886,8 +897,9 @@
    bordered `<a href>` and not a borderless `<button>`: `LinkText` instead of `CanvasText`, and no
    inset ring. DESIGN_SYSTEM.md carries the reasoning, and so does the reason there is nothing here
    for the external-link arrow: that mark is a mask painted from `background-color`, which this mode
-   rewrites to `Canvas` whatever `color` says, so it is invisible with or without a rule and a
-   `color` declaration aimed at it would be dead code. Verified by measuring both ways. */
+   rewrites to `Canvas` whatever `color` says, so a `color` declaration aimed at it would be dead
+   code. It is repaired where every masked glyph is, in prose.css ("masked glyphs in forced
+   colours"), by opting the glyph out of the mapping and painting it in a system ink. */
 @media (forced-colors: active) {
   /* `:not([inert]):not([hidden])` is specificity padding, not a guard — the same technique the
      vendored block uses. The component's own `:hover` rule is (0,3,0) and this sheet loads before

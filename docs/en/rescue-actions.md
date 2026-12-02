@@ -1,6 +1,6 @@
 ---
 title: Rescue Methods
-description: The four rescue methods on the What to rescue step, what each one moves and how to choose between them.
+description: The four rescue methods, including removing EIP-7702 delegation — what each one moves on the What to rescue step and how to choose.
 ---
 
 # Rescue Methods {#rescue-actions}
@@ -11,14 +11,14 @@ If you are new, do not choose only by the name. First answer a simple question: 
 
 ## What the Step Shows
 
-Each compromised wallet you added on step one gets a block of its own.
+Each compromised wallet you added on step one gets a block of its own, with two headed parts: **Search via DeBank** and **Added by hand**.
 
-- **Find assets** asks DeBank what the wallet holds. Only the wallet's address goes to DeBank, never its key, and nothing is asked until you press the button. The block then says how many tokens and positions were found.
-- **Add by hand** adds a token or an NFT the search does not list. The step says so itself: *NFTs and tokens DeBank does not list are always added by hand.*
+- Under **Search via DeBank**, **Find assets** asks DeBank what the wallet holds. Only the wallet's address goes to DeBank, never its key, and nothing is asked until you press the button. The block then says how many tokens and positions were found.
+- Under **Added by hand**, **Add by hand** adds a token or an NFT the search does not list. The step says so itself: *NFTs and tokens DeBank does not list are always added by hand.*
 
 If the search cannot run, the block says why. On a network DeBank does not cover, it says *DeBank does not cover this network. Add the assets by hand.* If DeBank turns the request down, it says *DeBank refused the request because our DeBank integration needs an update. Your wallet and keys are fine. Add the assets by hand — searching again is unlikely to help until then.* In advanced mode a **Technical detail** line follows with the raw error.
 
-The **Advice** box recommends a method and says why, for example *Recommended: Transfer assets* with *The wallets hold assets and none of them is delegated.* It needs to know whether each wallet is delegated and what its balance is, so until those checks answer it says so, and when one could not be made it offers **Check again**. Until you search, it adds *“Find assets” may change this advice.*
+The **Advice** box recommends a method and says why, for example *Recommended: Transaction builder* with *The wallets hold assets and none of them is delegated.* It needs to know whether each wallet is delegated and what its balance is, so until those checks answer it says so, and when one could not be made it offers **Check again**. Until you search, it adds *“Find assets” may change this advice.*
 
 Then you choose the method under **How to rescue**. Each card has a short description, and the recommended one is marked **Recommended**:
 
@@ -51,24 +51,24 @@ When to Stop:
 - A wallet's transaction count still cannot be read after **Try again**
 - You are not sure you added the correct wallet
 
-## Transfer assets {#custom-batch}
+## Transaction builder {#custom-batch}
 
-This method moves tokens, NFTs and coins from your compromised wallets in one transaction. It has four transfer types, and the type you pick decides which fields you fill in.
+This method moves tokens, NFTs and coins from your compromised wallets, and runs any contract call you need — all in one transaction. It has four transaction types, and the type you pick decides which fields you fill in. Three of them are ready-made transfers; **Custom Transaction** sends a call you write yourself.
 
-Under the cards, **Transfers** lists each wallet. For each one:
+Under the cards, **Transactions** lists each wallet. For each one:
 
 1. If you ran **Find assets**, **Found by the search** lists the tokens it found: **Add** puts one in the list.
-2. **Add a transfer** opens the type picker. Choose a type.
+2. **Add a transaction** opens the type picker. Choose a type.
 3. Fill in that type's fields.
 4. Repeat for the remaining assets and wallets.
 
-![The transfer type picker: Transfer Tokens (ERC-20), Transfer NFT (ERC-721), Transfer NFT (ERC-1155) and Custom Transaction, each with an info button beside it, and Cancel below.](/screenshots/en/05-tx-types.webp)
+![The transaction type picker: Transfer Tokens (ERC-20), Transfer NFT (ERC-721), Transfer NFT (ERC-1155) and Custom Transaction, each with an info button beside it, and Cancel below.](/screenshots/en/05-tx-types.webp)
 
 What you added with **Add by hand** in the wallet's block is part of this rescue too: the editor counts it as *Added by hand above*.
 
-### Where the Transfers Go {#the-donor-toggle-beside-recipient-address}
+### Where the Transactions Go {#the-donor-toggle-beside-recipient-address}
 
-Leave **Recipient Address** empty. The step says it under the list: *Leave the recipient empty to send to your safe address from “Where to send”.* Each transfer then goes to the safe address you enter on the next step.
+On the three transfer types — Transfer Tokens (ERC-20), Transfer NFT (ERC-721) and Transfer NFT (ERC-1155) — leave **Recipient Address** empty. The step says it under the list: *Leave the recipient empty to send to your safe address from “Where to send”.* Each of those transfers then goes to the safe address you enter on the next step. **Custom Transaction** has no recipient field, so that fallback never applies to it: the call and any attached native coin go to the **Target Contract** address you enter, and any asset recipient inside a contract call is decided by its calldata.
 
 The field is optional. You can type another recipient into a row, and when every row has one, **Where to send** needs no safe address and says so: *No row in this batch uses a safe address from this step: each one names where it goes. So none is needed here.* The site warns you about a recipient in two cases:
 
@@ -135,9 +135,9 @@ Fields:
 
 - **Target Contract** — the address the call is addressed to.
 - **Calldata (hex)** — the [call data](/en/glossary#calldata) in hex form.
-- **Amount (Native)** — how much native coin to attach to the call, as a decimal or as hex wei. Usually `0`. A **Unit** dropdown next to it picks the scale of that number: `Ether` or `wei`.
+- **Amount (Native)** — how much native coin to attach to the call, as a decimal or as hex (`0x…`) in `wei`. Usually `0`. A **Unit** dropdown next to it picks `Ether` or `wei` for decimal input; when you enter a hex value it is always treated as `wei` and the **Unit** selector is locked.
 
-There is no recipient field here: where the funds go is decided by the calldata itself, so the safe address does not apply to this type.
+There is no recipient field here: the call and any attached native coin go to **Target Contract**, and where any contract-moved assets go is decided by the calldata itself, so the safe address does not apply to this type.
 
 ::: danger Do not use this type on a guess
 The site sends exactly the data you entered and does not check what it does. A mistake in the calldata can send assets to the wrong place or burn gas for nothing.
@@ -162,7 +162,7 @@ In simple words: some tokens let you sign permission for a transfer without send
 Under the cards, **Tokens to move by signature** lists each wallet. If you ran **Find assets**, its tokens are offered there with **Add**; otherwise **Add Token** takes a contract address. As soon as a token is in the list, the site asks the network whether it accepts a permit:
 
 - *Accepts a signature — this token can be moved by Permit.* The token can be ticked.
-- A refusal says why, and that the token can go with **Transfer assets** instead. It offers **Check again**, because a contract can come to accept a permit later.
+- A refusal says why, and that the token can go with **Transaction builder** instead. It offers **Check again**, because a contract can come to accept a permit later.
 - *The network did not answer, so whether this token accepts a signature is not known yet. Retry the check.* — with a **Retry check** button.
 
 For each ticked token you set:
@@ -197,7 +197,7 @@ When to Stop:
 
 What can go wrong:
 
-- The note under the token says the standard EIP-2612 format is assumed: the token does not say which Permit format it uses. If it uses another one, one of two things happens. Either the rescue fails as a whole: nothing moves and no service fee is taken, but the network fee already paid for the transactions sent stays spent — the failed one, and the contract deployment if it went first. Or it goes through without moving that token: the network fee is paid, and so is the service fee in the network's own coin if one is due. The check before sending does not show the second case, so after sending, check that the token arrived; if it did not, rescue it with **Transfer assets**
+- The note under the token says the standard EIP-2612 format is assumed: the token does not say which Permit format it uses. If it uses another one, one of two things happens. Either the rescue fails as a whole: nothing moves and no service fee is taken, but the network fee already paid for the transactions sent stays spent — the failed one, and the contract deployment if it went first. Or it goes through without moving that token: the network fee is paid, and so is the service fee in the network's own coin if one is due. A gas-only or incomplete check before sending cannot show the second case, and even a complete [simulated delivery preview](/en/simulation-funding-sending#simulated-deliveries) only shows the zero-delivery warning when the rescue as a whole delivered nothing to the safe address — if another asset in the same rescue arrived there, one silently skipped token will not trigger that warning on its own — so check the preview rows and, after sending, verify that each token arrived; if it did not, rescue it with **Transaction builder**.
 
 ## Withdraw from protocols (DeBank) {#debank-withdraw}
 
@@ -243,7 +243,7 @@ A token in this list can be switched from **Bundler** to **Permit**, but this me
 | Method | When to Use | What to Prepare |
 | --- | --- | --- |
 | Remove delegation | Need to clear EIP-7702 delegation | Private key of wallet, gas wallet, correct network |
-| Transfer assets | Need to move tokens, NFTs or coins | Private key, contract addresses, safe address, network |
+| Transaction builder | Need to move tokens, NFTs or coins, or send a contract call of your own | Private key, contract addresses, safe address, network |
 | Transfer by signature (Permit) | Token accepts a signed permit | Private key, token contract address, safe address, network |
 | Withdraw from protocols (DeBank) | Deposits are visible in DeBank and supported | Private key, safe address, a finished search, network |
 
@@ -253,7 +253,7 @@ Start with the **Advice** box: it reads the wallets and recommends one method.
 
 If you need to clear EIP-7702 delegation and there is nothing to move, choose Remove delegation.
 
-If you need to move ordinary tokens, NFTs or coins, choose Transfer assets.
+If you need to move ordinary tokens, NFTs or coins, or send a contract call of your own, choose Transaction builder.
 
 If the token accepts a signed permit, choose Transfer by signature (Permit).
 

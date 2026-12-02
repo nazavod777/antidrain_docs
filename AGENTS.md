@@ -92,7 +92,7 @@ code still calls them actions; the screen calls them methods (**How to rescue**
 | EN | RU |
 | --- | --- |
 | Remove delegation | Снять делегирование |
-| Transfer assets | Перевести активы |
+| Transaction builder | Конструктор транзакций |
 | Transfer by signature (Permit) | Перевод по подписи (Permit) |
 | Withdraw from protocols (DeBank) | Вывод из протоколов (DeBank) |
 
@@ -104,13 +104,16 @@ The three roles a rescue has, and the only names for them:
 | safe address | безопасный адрес | where the rescued assets go, entered on step 3 |
 | gas wallet | кошелёк для газа | the clean wallet created on step 4 that pays the gas and sends the rescue |
 
-The words "donor", "recipient" (for the safe address), "wallet at risk" and
-"action builder" are retired from the screen, so they are retired here too. The
+The words "donor", "recipient" (for the safe address), "wallet at risk",
+"action builder" and, since `CR-4` (01.12.2026), "Transfer assets" /
+«Перевести активы» are retired from the screen, so they are retired here too.
+"Transaction builder" / «Конструктор транзакций» is the live name of the second
+method, and "action builder" stays retired — the two are different words. The
 code identifiers keep `donor` — that is not a name a reader sees. Every method
 delivers what it moves to the safe address, Permit and DeBank included (they
 used to deliver to the gas wallet). The one thing a rescue still sends to the
 gas wallet is the one the top-up screen names (`fund.nativeSweepToDonor`): the
-network's coin left on a compromised wallet when a **Transfer assets** batch
+network's coin left on a compromised wallet when a **Transaction builder** batch
 runs, after the fee. A page that says the gas wallet receives nothing is wrong.
 
 Withdrawing what is left on the gas wallet is a fifth flow but not a method:
@@ -296,6 +299,20 @@ file adds:
 - Both themes are mandatory and both get checked. Dark is the default.
 - **Do not offer a control that cannot work.** The root page hides search
   because its locale index holds one page — see `DESIGN_SYSTEM.md`.
+- **Text beside a graphic is aligned by its painted ink, not its box** — the ecosystem standard in
+  `../AGENTS.md` ("The standard a solution is held to"). It binds harder here than in the product:
+  this repository ships neither product face its stacks name (`DESIGN_SYSTEM.md`, "The type faces
+  are named but not shipped"), so pages fall through to the reader's `system-ui` and `ui-monospace`
+  (used by `docs/.vitepress/theme/LangToggle.vue`), making any pixel or `em` nudge tuned to one
+  author's machine and wrong on everyone else's. Follow the parent's metric-free rules on components
+  this repository owns (for example, `.lang-toggle__sep` in `docs/.vitepress/theme/LangToggle.vue`
+  is drawn as a CSS hairline rather than a typed slash). Neither automated check proves optical
+  alignment of the docs UI: `check:layout` runs in Chromium and checks layout geometry and
+  forced-colors pixel legibility rather than optical alignment, and `screenshots:check` compares the
+  product site's DOM fingerprints and committed image hashes. Look at a zoomed screenshot in
+  Chromium and Firefox (verifying whichever of trim or box-centring fallback the browser supports)
+  at the widths under Cross-platform, in both themes and both locales, and report that it was looked
+  at, not measured.
 
 ## Commands
 

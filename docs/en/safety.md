@@ -33,7 +33,7 @@ Add only the private keys of the compromised wallets you are rescuing from.
 
 Do not paste:
 
-- A main wallet seed phrase unless absolutely needed
+- Your main wallet's seed phrase. AntiDrain never needs it: compromised wallets are added by private key, and the only seed phrase the site accepts is the one you enter when importing a gas wallet, which must be a clean wallet the attacker has never had access to
 - Private keys for wallets with large balances
 - The gas wallet's private key into the field for compromised wallets
 

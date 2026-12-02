@@ -114,9 +114,14 @@
   --vp-font-family-mono: var(--font-mono);
 
   /* --- layout --------------------------------------------------------
-     Header height follows the control scale, so it grows with the token
-     step at 1024px instead of being a magic 56px repeated six times. */
-  --vp-nav-height: calc(var(--control-height-xl) + var(--spacing-xs));
+     Header height is the control scale's `--control-height-xl` plus
+     `--spacing-xs`, written out as pixels per tier below the :root block.
+     It is NOT a calc(): VPLocalNav and VPLocalNavOutlineDropdown read this
+     property with `parseInt(getPropertyValue(...))`, and an unregistered custom
+     property returns its text unresolved, so a calc() parses to NaN and sets
+     `--vp-vh: NaNpx` — which throws away the outline dropdown's max-height cap
+     on a short viewport. */
+  --vp-nav-height: 52px;
   --vp-nav-logo-height: var(--icon-size-xl);
   --vp-sidebar-width: 300px;
   /* --vp-layout-max-width is deliberately NOT overridden. At >=1440px
@@ -172,7 +177,11 @@
 
   /* --- inputs / local search ------------------------------------------ */
   --vp-input-bg-color: var(--color-bg-secondary);
-  --vp-input-border-color: var(--color-border);
+  /* Only the theme switch reads the input border today, and its track is a
+     control boundary, so it takes the 3:1 control step (WCAG 1.4.11) instead
+     of the decorative hairline, which measures 1.2–1.3:1 against the page. The
+     track fill stays the hairline: the border carries the boundary. */
+  --vp-input-border-color: var(--color-border-control);
   --vp-input-switch-bg-color: var(--color-border);
   --vp-local-search-bg: var(--color-bg-card);
   --vp-local-search-result-bg: var(--color-bg-card);
@@ -186,18 +195,18 @@
   --vp-local-search-highlight-text: var(--color-text-on-accent);
 
   /* --- buttons -------------------------------------------------------
-     Accent-filled buttons carry an accent-text border so the control
-     boundary clears 3:1 independently of the fill. Variant C's fills clear
-     it on their own in both themes; the border stays so the edge does not
-     depend on the fill (DESIGN_SYSTEM.md §4). */
-  --vp-button-brand-bg: var(--color-accent);
-  --vp-button-brand-text: var(--color-text-on-accent);
+     The brand button is the site's primary CTA, so it takes the CTA tokens
+     (Surgical Jade: its own fill, hover and ink), not the accent role. The
+     accent-text border stays so the control boundary does not depend on the
+     fill (DESIGN_SYSTEM.md §4). */
+  --vp-button-brand-bg: var(--color-cta-bg);
+  --vp-button-brand-text: var(--color-cta-text);
   --vp-button-brand-border: var(--color-accent-text);
-  --vp-button-brand-hover-bg: var(--color-accent-hover);
-  --vp-button-brand-hover-text: var(--color-text-on-accent);
+  --vp-button-brand-hover-bg: var(--color-cta-hover);
+  --vp-button-brand-hover-text: var(--color-cta-text);
   --vp-button-brand-hover-border: var(--color-accent-text);
-  --vp-button-brand-active-bg: var(--color-accent);
-  --vp-button-brand-active-text: var(--color-text-on-accent);
+  --vp-button-brand-active-bg: var(--color-cta-bg);
+  --vp-button-brand-active-text: var(--color-cta-text);
   --vp-button-brand-active-border: var(--color-accent-text);
 
   --vp-button-alt-bg: var(--color-bg-card);
@@ -231,6 +240,25 @@
   --vp-header-anchor-symbol: '#';
   --vp-custom-block-font-size: 0.95rem;
   --vp-custom-block-code-font-size: 0.85rem;
+}
+
+/*
+ * The header height per token tier, as the integer pixels VitePress parses (see
+ * `--vp-nav-height` above). `--control-height-xl` is 44px below 1024px and 56px from it;
+ * `--spacing-xs` is 8px below 1440px and 12px from it — so 44 + 8, 56 + 8, 56 + 12.
+ * The breakpoints are the token tiers' own. `check:layout` asserts the property parses
+ * and equals the rendered bar, so a token step that moves without this follows it fails.
+ */
+@media (min-width: 1024px) {
+  :root {
+    --vp-nav-height: 64px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --vp-nav-height: 68px;
+  }
 }
 
 /*

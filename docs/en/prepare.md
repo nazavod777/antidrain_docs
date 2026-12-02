@@ -62,7 +62,7 @@ And do not send gas to the compromised wallet: it will be swept along with every
 
 Fake copies of rescue sites are common, and someone in a panic checks the address less carefully than usual.
 
-The workspace lives at `https://antidrain.me/workspace` and the documentation at `https://docs.antidrain.me`. Compare the address in the browser bar character by character before entering a private key.
+The workspace lives at `https://www.antidrain.me/workspace` and the documentation at `https://docs.antidrain.me`. Compare the address in the browser bar character by character before entering a private key: it must begin with `https://www.antidrain.me/`. If you type the address without `www.`, the site forwards you to the `www.` form, so that is what the bar should show.
 
 Open the site from a link you typed yourself or took from your bookmarks — not from search results, a chat, or an email.
 

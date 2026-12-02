@@ -58,7 +58,7 @@ import { createRequire } from 'node:module'
 import { join, resolve, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ALL_PAGE_URLS, urlForPath } from '../pages.ts'
-import { APP, PLACES, PLACE_PATHS, SOCIAL_URLS } from '../chromeLabels.ts'
+import { PLACES, PLACE_PATHS, SOCIAL_URLS, placeUrl } from '../chromeLabels.ts'
 // The browser choice, and the refusal that goes with it, live in the card renderer — see the long
 // note on `launchCandidates` there for why this gate imports a generator rather than keeping a
 // second copy of the same decision. Importing it runs nothing: playwright is loaded inside its
@@ -693,8 +693,25 @@ export const collectChromeText = (places) => ({
   }),
 })
 
-/** Each place's full URL, as the header and the footer link to it. */
-export const PLACE_URLS = Object.fromEntries(Object.entries(PLACE_PATHS).map(([place, path]) => [place, `${APP}${path}`]))
+/**
+ * Each place's full URL, as the header and the footer link to it, per language: a Russian page links
+ * the Russian screen (`/ru/workspace`), an English one the unprefixed one. Derived from `placeUrl`,
+ * the function config.ts builds the links with, so the two cannot disagree about a host or a prefix.
+ */
+export const PLACE_URLS = Object.fromEntries(
+  ['en', 'ru'].map((lang) => [lang, Object.fromEntries([...Object.keys(PLACE_PATHS), 'home'].map((place) => [place, placeUrl(lang, place)]))]),
+)
+
+/**
+ * The language a route's chrome must be in, read from the route and from nothing the page says about
+ * itself: `/ru/…` is Russian, every other route — `/en/…` and the root picker — is English. The
+ * document's own `lang` used to decide this, which let a Russian page that said `lang="en"` be judged
+ * as an English one and pass with English chrome.
+ */
+export const routeLocale = (url) => (/^\/ru(?:\/|$)/.test(url) ? 'ru' : 'en')
+
+/** The footer's link to the product's home reads exactly this, in both languages. */
+export const FOOTER_HOME_TEXT = 'antidrain.me'
 
 /**
  * The header and the footer name two places in the product exactly as the site does — `PLACES` in
@@ -704,17 +721,27 @@ export const PLACE_URLS = Object.fromEntries(Object.entries(PLACE_PATHS).map(([p
  * read as an empty list that passed. The old words stay banned across the whole text as well: in
  * Latin on a Russian page, in lower case on an English one, which is how the docs' own names were
  * written and the site's never are.
+ *
+ * The locale is the route's (`routeLocale`), never the document's own claim, and the document's `lang`
+ * must agree with it. The footer also owes its brand link: the text `antidrain.me`, pointing at the
+ * home of the product in the route's language — `https://www.antidrain.me/` for English,
+ * `https://www.antidrain.me/ru` for Russian — so a brand link replaced by another text, or one that
+ * still points at the English home from a Russian page, fails.
  */
 const PLACE_WORDS_IN_LATIN = /\b(workspace|affiliate)\b/gi
 const PLACE_WORDS_LOWER_CASE = /\b(workspace|affiliate)\b/g
 
-export const chromePlaceNameProblems = ({ lang, regions }, { article }) => {
+export const chromePlaceNameProblems = ({ lang, regions }, { article, locale }) => {
   const problems = []
-  const russian = /^ru\b/i.test(lang)
-  const names = PLACES[russian ? 'ru' : 'en']
+  const russian = locale === 'ru'
+  if (!new RegExp(`^${locale}\\b`, 'i').test(lang)) {
+    problems.push(`the document's lang is "${lang}" on a route that is ${locale}, so its chrome is announced in the wrong language`)
+  }
+  const names = PLACES[locale]
+  const urls = PLACE_URLS[locale]
   const owed = {
     header: { workspace: article ? names.openWorkspace : null },
-    footer: { workspace: names.workspace, referral: names.referral },
+    footer: { workspace: names.workspace, referral: names.referral, home: FOOTER_HOME_TEXT },
   }
   for (const region of ['header', 'footer']) {
     const seen = regions.find((candidate) => candidate.region === region)
@@ -725,9 +752,9 @@ export const chromePlaceNameProblems = ({ lang, regions }, { article }) => {
     for (const [place, name] of Object.entries(owed[region])) {
       const texts = seen.links[place] ?? []
       if (name === null) continue
-      if (texts.length === 0) problems.push(`the ${region} has no link to ${PLACE_URLS[place]} — it should say "${name}"`)
+      if (texts.length === 0) problems.push(`the ${region} has no link to ${urls[place]} — it should say "${name}"`)
       for (const text of texts) {
-        if (text !== name) problems.push(`the ${region} calls ${PLACE_URLS[place]} "${text}" — the site says "${name}"`)
+        if (text !== name) problems.push(`the ${region} calls ${urls[place]} "${text}" — the site says "${name}"`)
       }
     }
     const found = seen.text.match(russian ? PLACE_WORDS_IN_LATIN : PLACE_WORDS_LOWER_CASE)
@@ -1172,6 +1199,65 @@ const FORCED_COLORS_TARGETS = [
  */
 export const lostLabels = (samples, floor = READABLE_LABEL_COLOUR_FLOOR) =>
   samples.filter(({ colours }) => colours < floor)
+
+/**
+ * The masked glyphs the forced-colours pass reads, one per kind of mark VitePress draws as
+ * `mask-image` over `background-color`, with the system ink each is meant to carry. Forced colours
+ * rewrites that background to `Canvas`, which is the page, so an unrepaired glyph computes to the
+ * page's own colour and is invisible (prose.css, "masked glyphs in forced colours"). Unlike the
+ * label defect above, the DOM does answer this one truthfully: `getComputedStyle` reports the
+ * `Canvas` fill, so it is read as computed style and no pixels are needed.
+ *
+ * `pseudo` names a pseudo-element when the glyph is one. Each entry must be found, visible, or the
+ * pass fails — a selector that stopped matching must not shrink the sweep silently.
+ */
+export const FORCED_COLORS_GLYPHS = [
+  { selector: '.DocSearch-Button .DocSearch-Search-Icon', ink: 'CanvasText', what: 'search lens' },
+  { selector: '.VPSwitchAppearance .vpi-sun', theme: 'light', ink: 'CanvasText', what: 'theme switch sun' },
+  { selector: '.VPSwitchAppearance .vpi-moon', theme: 'dark', ink: 'CanvasText', what: 'theme switch moon' },
+  { selector: '.VPNavBarMenu .VPNavBarMenuLink', pseudo: '::after', ink: 'LinkText', what: 'header CTA arrow' },
+  // No page here links out from its prose, so there is nothing to read; `probeIn` makes one in that
+  // container for the read and removes it. It is the real rule being measured, not a copy of it: the
+  // probe matches VitePress's own `.vp-doc a[href*='://']` selector.
+  { selector: '.vp-doc a[data-glyph-probe]', probeIn: '.vp-doc', pseudo: '::after', ink: 'LinkText', what: 'prose external-link arrow' },
+]
+
+/**
+ * Which sampled glyphs are not painted visibly in the ink they were meant to carry. `inks` maps a
+ * system colour keyword to the rgb the engine resolved it to in this run, read from probe elements
+ * rather than written down, because the resolution is the engine's. A glyph with a missing mask,
+ * zero opacity, empty box, or wrong ink fails here.
+ */
+export const wrongGlyphInks = (samples, inks) =>
+  samples.filter(({ ink, fill, opacity = 1, mask = 'url(x)', box = true }) =>
+    !box || !(opacity > 0) || !mask || mask === 'none' || fill !== inks[ink],
+  )
+
+/**
+ * `--vp-nav-height` as VitePress reads it, against the bar it sizes and the token tier it must track.
+ * VPLocalNav and VPLocalNavOutlineDropdown call `parseInt(getPropertyValue('--vp-nav-height'))`, and
+ * an unregistered custom property returns its text, so a `calc(…)` parses to NaN and the outline
+ * dropdown's `--vp-vh` becomes `NaNpx`. The value must be an integer in pixels, match a rendered bar,
+ * and match the independent `calc(var(--control-height-xl) + var(--spacing-xs))` probe so a stale
+ * responsive tier cannot hide behind a bar sized from the same stale token.
+ */
+export const navHeightProblem = ({ raw, rendered, expected }) => {
+  const text = String(raw).trim()
+  if (!/^\d+px$/.test(text)) {
+    return `--vp-nav-height is "${text}", not whole pixels: VitePress parseInt()s it, so it would read ${parseInt(text, 10)} and set --vp-vh to NaNpx`
+  }
+  const declared = parseInt(text, 10)
+  if (typeof rendered !== 'number' || !Number.isFinite(rendered) || rendered <= 0) {
+    return `--vp-nav-height is ${text} but .VPNavBar has no rendered height (${rendered})`
+  }
+  if (Math.round(rendered) !== declared) {
+    return `--vp-nav-height is ${text} but the header renders ${Math.round(rendered)}px tall`
+  }
+  if (typeof expected === 'number' && Number.isFinite(expected) && Math.round(expected) !== declared) {
+    return `--vp-nav-height is ${text} but the token tier calc(var(--control-height-xl) + var(--spacing-xs)) measures ${Math.round(expected)}px`
+  }
+  return null
+}
 
 /**
  * Distinct RGBA colours in an element's own text crop, read back from composited pixels.
@@ -1761,6 +1847,21 @@ const measureLayout = async (page, task, { axeSource, consoleProblems }) => {
     fail(`page scrolls sideways by ${overflow}px — widest: ${culprits.join(', ') || 'unknown'}`)
   }
 
+  const navHeight = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;height:calc(var(--control-height-xl) + var(--spacing-xs))'
+    document.body.appendChild(probe)
+    const expected = probe.getBoundingClientRect().height
+    probe.remove()
+    return {
+      raw: getComputedStyle(document.documentElement).getPropertyValue('--vp-nav-height'),
+      rendered: document.querySelector('.VPNavBar')?.getBoundingClientRect().height,
+      expected,
+    }
+  })
+  const navProblem = navHeightProblem(navHeight)
+  if (navProblem) fail(navProblem)
+
   if (width < DRAWER_BELOW) {
     // The drawer is a touch context whatever the pointer reports. Where the header does not show
     // the hamburger (768 up), the local-nav button covers it and there is nothing to open.
@@ -1784,18 +1885,20 @@ const measureLayout = async (page, task, { axeSource, consoleProblems }) => {
         el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden'
       return [
         ...document.querySelectorAll(
-          '.VPSidebarItem.is-link > .item > .link, .lang-toggle, .VPSocialLink, .VPNavBarMenu .VPNavBarMenuLink',
+          '.VPSidebarItem.is-link > .item > .link, .lang-toggle, .VPSocialLink, .VPNavBarMenu .VPNavBarMenuLink, ' +
+            '.VPNavBarSearch .DocSearch-Button, .VPSwitch, .vp-doc button.copy',
         ),
       ]
         .filter(visible)
         .map((el) => ({
-          what: (el.textContent || el.getAttribute('aria-label') || el.className).toString().trim().slice(0, 28),
+          what: (el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || el.className).toString().trim().slice(0, 28),
           h: Math.round(el.getBoundingClientRect().height),
+          w: Math.round(el.getBoundingClientRect().width),
         }))
-        .filter((x) => x.h < min)
+        .filter((x) => x.h < min || x.w < min)
     }, MIN_TOUCH_TARGET)
     if (small.length) {
-      const shown = small.slice(0, 3).map((s) => `"${s.what}" ${s.h}px`).join(', ')
+      const shown = small.slice(0, 3).map((s) => `"${s.what}" ${s.w}×${s.h}px`).join(', ')
       fail(`${small.length} touch target(s) under ${MIN_TOUCH_TARGET}px: ${shown}`)
     }
     if (opened) await page.keyboard.press('Escape').catch(() => {})
@@ -1832,8 +1935,9 @@ const measureLayout = async (page, task, { axeSource, consoleProblems }) => {
     for (const problem of untranslatedLabelProblems(labels)) fail(problem)
     const owed = await page.evaluate(`(${collectLabelContract})(${JSON.stringify(PAGE_LABEL_CONTRACT)})`)
     for (const problem of labelContractProblems(owed, PAGE_LABEL_CONTRACT, { article: isArticle(url) })) fail(problem)
-    const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS)})`)
-    for (const problem of chromePlaceNameProblems(chrome, { article: isArticle(url) })) fail(problem)
+    const locale = routeLocale(url)
+    const chrome = await page.evaluate(`(${collectChromeText})(${JSON.stringify(PLACE_URLS[locale])})`)
+    for (const problem of chromePlaceNameProblems(chrome, { article: isArticle(url), locale })) fail(problem)
   }
 
   // Whatever the console collected since the previous render belongs to this one.
@@ -1919,7 +2023,7 @@ const runReducedMotionTask = async (task, { browser, base }) => {
     await page.goto(`${base}${task.url}`, { waitUntil: 'load' })
     await waitUntilReady(page, REDUCED_MOTION_VIEWPORT.width)
     const animated = await page.evaluate(() =>
-      ['.VPSidebar', '.VPNav', '.vp-doc a']
+      ['.VPSidebar', '.VPNav', '.vp-doc a', '.VPSwitch', '.VPSwitch .check', '.VPSwitch [class^="vpi-"]']
         .map((selector) => {
           const el = document.querySelector(selector)
           if (!el) return null
@@ -1977,6 +2081,8 @@ const runForcedColorsTask = async (task, { browser, base }) => {
         canvas: styles.backgroundColor,
         canvasText: styles.color,
       }
+      probe.style.color = 'LinkText'
+      seen.linkText = getComputedStyle(probe).color
       probe.remove()
       return seen
     })
@@ -2014,7 +2120,56 @@ const runForcedColorsTask = async (task, { browser, base }) => {
           'exists to catch — the glyphs are painted onto a backplate of their own colour.',
       )
     }
-    return { findings, renders: 1, loads: 1, samples }
+
+    // The masked glyphs: found, visible, masked, and painted in their own ink. A glyph a selector no
+    // longer reaches fails here too, so the sweep cannot shrink without anyone being told.
+    const glyphSamples = []
+    for (const { selector, theme: glyphTheme, probeIn, pseudo, ink, what } of FORCED_COLORS_GLYPHS) {
+      if (glyphTheme && glyphTheme !== theme) continue
+      const measured = await page.evaluate(
+        ({ selector: sel, probeIn: container, pseudo: after }) => {
+          let probe = null
+          if (container) {
+            probe = document.createElement('a')
+            probe.href = 'https://probe.invalid/'
+            probe.textContent = 'probe'
+            probe.setAttribute('data-glyph-probe', '')
+            document.querySelector(container)?.appendChild(probe)
+          }
+          try {
+            for (const el of document.querySelectorAll(sel)) {
+              const rect = el.getBoundingClientRect()
+              if (rect.width <= 0 || rect.height <= 0) continue
+              const styles = getComputedStyle(el, after || null)
+              if (after && (styles.content === 'none' || styles.display === 'none')) continue
+              const mask = styles.maskImage && styles.maskImage !== 'none'
+                ? styles.maskImage
+                : (styles.webkitMaskImage || 'none')
+              const pseudoBox = !after || (parseFloat(styles.width) > 0 && parseFloat(styles.height) > 0)
+              return {
+                fill: styles.backgroundColor,
+                opacity: Number(styles.opacity),
+                mask,
+                box: pseudoBox,
+              }
+            }
+            return null
+          } finally {
+            probe?.remove()
+          }
+        },
+        { selector, probeIn, pseudo },
+      )
+      if (measured === null) fail(`${what} — ${selector}${pseudo ?? ''} matched nothing visible, so it was NOT measured`)
+      else glyphSamples.push({ what, ink, ...measured })
+    }
+    for (const wrong of wrongGlyphInks(glyphSamples, { CanvasText: mode.canvasText, LinkText: mode.linkText })) {
+      fail(
+        `${wrong.what} failed forced-colors glyph check (fill=${wrong.fill}, expected ${wrong.ink}, ` +
+          `opacity=${wrong.opacity}, mask=${String(wrong.mask).slice(0, 24)}, box=${wrong.box}; Canvas is ${mode.canvas})`,
+      )
+    }
+    return { findings, renders: 1, loads: 1, samples, glyphs: glyphSamples.length }
   } finally {
     await context.close().catch(() => {})
   }
@@ -2078,6 +2233,33 @@ const runSearchDialogTask = async (task, { browser, base }) => {
 
     const verdict = judgeSearchDialog(seen.samples)
     for (const problem of verdict.problems) fail(problem)
+
+    // Verify search-dialog icon controls (Back, Display details, Clear) clear 44×44 at mobile width.
+    if (theme === 'dark') {
+      await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT })
+      const dialogTargets = await page.evaluate((min) => {
+        const buttons = [...document.querySelectorAll('.VPLocalSearchBox .shell .search-actions button')]
+          .filter((el) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden')
+        return {
+          count: buttons.length,
+          small: buttons
+            .map((el) => ({
+              what: (el.getAttribute('title') || el.getAttribute('aria-label') || el.className).toString().trim().slice(0, 28),
+              w: Math.round(el.getBoundingClientRect().width),
+              h: Math.round(el.getBoundingClientRect().height),
+            }))
+            .filter((b) => b.w < min || b.h < min),
+        }
+      }, MIN_TOUCH_TARGET)
+      if (dialogTargets.count < 3) {
+        fail(`search dialog at 390px rendered only ${dialogTargets.count} visible action button(s), expected at least 3`)
+      }
+      if (dialogTargets.small.length) {
+        const shown = dialogTargets.small.map((s) => `"${s.what}" ${s.w}×${s.h}px`).join(', ')
+        fail(`${dialogTargets.small.length} search-dialog touch target(s) under ${MIN_TOUCH_TARGET}px at 390px: ${shown}`)
+      }
+    }
+
     for (const problem of pageErrors) fail(problem)
     const texts = seen.samples.reduce((sum, sample) => sum + (sample.count ?? 0), 0)
     return { findings, renders: 1, loads: 1, dialog: { texts, excerptTexts: seen.measured?.fadedExcerptTexts ?? 0, lowest: verdict.lowest } }
@@ -2558,16 +2740,18 @@ function selfTestCollectChromeText() {
       createTreeWalker: () => ({ nextNode: () => null }),
     }
     try {
-      return collectChromeText(PLACE_URLS).regions.find(({ region: name }) => name === 'footer').links.workspace
+      return collectChromeText(PLACE_URLS.en).regions.find(({ region: name }) => name === 'footer').links.workspace
     } finally {
       Object.assign(globalThis, saved)
     }
   }
   for (const [href, counted, description] of [
-    [PLACE_URLS.workspace, true, 'the place\'s URL as written in config.ts'],
-    [PLACE_URLS.workspace.replace('antidrain.me', 'ANTIDRAIN.me:443'), true, 'the same URL with a capitalised host and the default port'],
-    [`${PLACE_URLS.workspace}/`, false, 'another path'],
-    [`${PLACE_URLS.workspace}?from=docs`, false, 'a query'],
+    [PLACE_URLS.en.workspace, true, 'the place\'s URL as written in config.ts'],
+    [PLACE_URLS.en.workspace.replace('antidrain.me', 'ANTIDRAIN.me:443'), true, 'the same URL with a capitalised host and the default port'],
+    [`${PLACE_URLS.en.workspace}/`, false, 'another path'],
+    [`${PLACE_URLS.en.workspace}?from=docs`, false, 'a query'],
+    [PLACE_URLS.ru.workspace, false, 'the Russian screen\'s URL, which an English page does not owe'],
+    ['https://antidrain.me/workspace', false, 'the bare host, which the site redirects'],
     [null, false, 'no href'],
   ]) {
     const seen = read([link(href, 'Workspace')])
@@ -2579,8 +2763,23 @@ function selfTestCollectChromeText() {
 
 /** The place-name verdict, on the header and footer this repository rendered before and after the fix. */
 function selfTestChromePlaceNames() {
-  const W = PLACE_URLS.workspace
-  const R = PLACE_URLS.referral
+  const W = PLACE_URLS.en.workspace
+  const R = PLACE_URLS.en.referral
+  const WR = PLACE_URLS.ru.workspace
+  // The URL table itself: one host (the canonical www), the English screens unprefixed, the Russian
+  // ones under /ru — the way the site serves them. A bare `antidrain.me` is a 308 away from here.
+  for (const [lang, place, expected] of [
+    ['en', 'workspace', 'https://www.antidrain.me/workspace'],
+    ['en', 'referral', 'https://www.antidrain.me/affiliate'],
+    ['en', 'home', 'https://www.antidrain.me/'],
+    ['ru', 'workspace', 'https://www.antidrain.me/ru/workspace'],
+    ['ru', 'referral', 'https://www.antidrain.me/ru/affiliate'],
+    ['ru', 'home', 'https://www.antidrain.me/ru'],
+  ]) {
+    if (placeUrl(lang, place) !== expected) {
+      throw new Error(`Layout check self-test failed: placeUrl(${lang}, ${place}) is ${placeUrl(lang, place)}, not ${expected}`)
+    }
+  }
   const page = (lang, header, footer) => ({
     lang,
     regions: [
@@ -2589,34 +2788,59 @@ function selfTestChromePlaceNames() {
     ],
   })
   const ruHeader = { text: 'AntiDrain Поиск Основная навигация Открыть рабочую область EN RU', links: { workspace: ['Открыть рабочую область'], referral: [] } }
-  const ruFooter = { text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain', links: { workspace: ['Рабочая область'], referral: ['Партнёрская программа'] } }
+  const ruFooter = { text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain', links: { workspace: ['Рабочая область'], referral: ['Партнёрская программа'], home: ['antidrain.me'] } }
   const enHeader = { text: 'AntiDrain Search Main Navigation Open Workspace EN RU', links: { workspace: ['Open Workspace'], referral: [] } }
-  const enFooter = { text: 'antidrain.me · Workspace · Affiliate Program AntiDrain', links: { workspace: ['Workspace'], referral: ['Affiliate Program'] } }
+  const enFooter = { text: 'antidrain.me · Workspace · Affiliate Program AntiDrain', links: { workspace: ['Workspace'], referral: ['Affiliate Program'], home: ['antidrain.me'] } }
   const rootHeader = { text: 'AntiDrain Main Navigation EN RU', links: { workspace: [], referral: [] } }
-  for (const [seen, article, description] of [
-    [page('ru', ruHeader, ruFooter), true, 'a Russian article'],
-    [page('en', enHeader, enFooter), true, 'an English article'],
-    [page('en', rootHeader, enFooter), false, 'the root picker, which has no header button'],
+  for (const [seen, article, locale, description] of [
+    [page('ru', ruHeader, ruFooter), true, 'ru', 'a Russian article'],
+    [page('ru-RU', ruHeader, ruFooter), true, 'ru', 'a Russian article whose lang carries a region'],
+    [page('en', enHeader, enFooter), true, 'en', 'an English article'],
+    [page('en', rootHeader, enFooter), false, 'en', 'the root picker, which has no header button'],
   ]) {
-    const judged = chromePlaceNameProblems(seen, { article })
+    const judged = chromePlaceNameProblems(seen, { article, locale })
     if (judged.length !== 0) throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
   }
   const cases = [
-    [page('ru', { text: 'Основная навигация Открыть workspace', links: { workspace: ['Открыть workspace'] } }, ruFooter), `the header calls ${W} "Открыть workspace"`, 'the old Russian header button'],
+    [page('ru', { text: 'Основная навигация Открыть workspace', links: { workspace: ['Открыть workspace'] } }, ruFooter), `the header calls ${WR} "Открыть workspace"`, 'the old Russian header button'],
     [page('ru-RU', ruHeader, { text: 'antidrain.me · workspace · affiliate', links: { workspace: ['workspace'], referral: ['affiliate'] } }), '"workspace", "affiliate" in Latin', 'the old Russian footer'],
     [page('en', { text: 'Main Navigation Open workspace', links: { workspace: ['Open workspace'] } }, enFooter), 'header names "workspace" in lower case', 'the old English header button'],
     [page('en', enHeader, { text: 'antidrain.me · Dashboard · Rewards', links: { workspace: ['Dashboard'], referral: ['Rewards'] } }), `the footer calls ${R} "Rewards"`, 'wrong names with neither old word'],
     [page('en', enHeader, { text: 'antidrain.me', links: { workspace: [], referral: [] } }), `the footer has no link to ${W}`, 'a footer that lost its links'],
     [page('ru', ruHeader, null), 'the footer was not found', 'a page whose footer is gone'],
     [page('en', null, enFooter), 'the header was not found', 'a page whose header is gone'],
-    [page('ru', rootHeader, ruFooter), `the header has no link to ${W}`, 'an article with no header button'],
+    [page('ru', rootHeader, ruFooter), `the header has no link to ${WR}`, 'an article with no header button'],
+    [page('ru', ruHeader, { text: 'antidrain.me · Рабочая область · Партнёрская программа AntiDrain', links: { workspace: [], referral: [] } }), `the footer has no link to ${WR}`, 'a Russian footer that still links the English screen'],
   ]
   for (const [seen, fragment, description] of cases) {
-    const judged = chromePlaceNameProblems(seen, { article: true })
+    const judged = chromePlaceNameProblems(seen, { article: true, locale: /^ru/.test(seen.lang) ? 'ru' : 'en' })
     if (!judged.some((problem) => problem.includes(fragment))) {
       throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
     }
   }
+
+  // The locale is the route's. The same chrome is right on one route and wrong on the other.
+  for (const [url, locale] of [['/', 'en'], ['/en/', 'en'], ['/en/faq/', 'en'], ['/ru', 'ru'], ['/ru/', 'ru'], ['/ru/quick-start/', 'ru'], ['/rules/', 'en'], ['/ruby/', 'en']]) {
+    if (routeLocale(url) !== locale) throw new Error(`Layout check self-test failed: routeLocale(${url}) is ${routeLocale(url)}, not ${locale}`)
+  }
+  const routed = [
+    [page('en', enHeader, enFooter), 'ru', 'lang is "en" on a route that is ru', 'English chrome with lang="en" on a Russian route'],
+    [page('ru', ruHeader, ruFooter), 'en', 'lang is "ru" on a route that is en', 'Russian chrome on an English route'],
+    [page('en', ruHeader, ruFooter), 'ru', 'lang is "en" on a route that is ru', 'Russian chrome whose document says lang="en"'],
+    [page('', ruHeader, ruFooter), 'ru', 'lang is "" on a route that is ru', 'a Russian route whose document has no lang'],
+    [page('ru', ruHeader, { ...ruFooter, links: { ...ruFooter.links, home: [] } }), 'ru', `the footer has no link to ${PLACE_URLS.ru.home} — it should say "antidrain.me"`, 'a Russian footer whose brand link is gone'],
+    [page('ru', ruHeader, { ...ruFooter, links: { ...ruFooter.links, home: ['AntiDrain'] } }), 'ru', `the footer calls ${PLACE_URLS.ru.home} "AntiDrain" — the site says "antidrain.me"`, 'a Russian footer whose brand link was renamed'],
+    [page('en', enHeader, { ...enFooter, links: { ...enFooter.links, home: [] } }), 'en', `the footer has no link to ${PLACE_URLS.en.home} — it should say "antidrain.me"`, 'an English footer whose brand link points elsewhere'],
+    [page('en', enHeader, { ...enFooter, links: { ...enFooter.links, home: ['Home'] } }), 'en', `the footer calls ${PLACE_URLS.en.home} "Home" — the site says "antidrain.me"`, 'an English footer whose brand link was replaced by "Home"'],
+  ]
+  for (const [seen, locale, fragment, description] of routed) {
+    const judged = chromePlaceNameProblems(seen, { article: true, locale })
+    if (!judged.some((problem) => problem.includes(fragment))) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(judged)}`)
+    }
+  }
+  // Both home links are told apart: the English brand link on a Russian route is no link to the Russian home.
+  if (PLACE_URLS.en.home === PLACE_URLS.ru.home) throw new Error('Layout check self-test failed: the English and Russian homes are the same URL')
 }
 
 /**
@@ -3464,6 +3688,42 @@ async function runSelfTest() {
   if (lostLabels([{ what: 'a single flat colour', colours: 1 }]).length !== 1) {
     throw new Error('Layout check self-test failed: a completely flat crop did not read as lost')
   }
+
+  // The masked glyphs. A glyph rewritten to the page's own colour is the defect; one in its own
+  // ink is fine; and an ink that is some other system colour is wrong as well.
+  const inks = { CanvasText: 'rgb(255, 255, 255)', LinkText: 'rgb(158, 158, 255)' }
+  const wrong = wrongGlyphInks(
+    [
+      { what: 'lens', ink: 'CanvasText', fill: 'rgb(255, 255, 255)' },
+      { what: 'sun', ink: 'CanvasText', fill: 'rgb(0, 0, 0)' },
+      { what: 'CTA arrow', ink: 'LinkText', fill: 'rgb(255, 255, 255)' },
+      { what: 'external arrow', ink: 'LinkText', fill: 'rgb(158, 158, 255)' },
+      { what: 'transparent glyph', ink: 'CanvasText', fill: 'rgb(255, 255, 255)', opacity: 0 },
+      { what: 'unmasked glyph', ink: 'CanvasText', fill: 'rgb(255, 255, 255)', mask: 'none' },
+    ],
+    inks,
+  )
+  if (wrong.map((g) => g.what).join() !== 'sun,CTA arrow,transparent glyph,unmasked glyph') {
+    throw new Error(`Layout check self-test failed: the glyph verdict picked ${JSON.stringify(wrong)}`)
+  }
+
+  // --vp-nav-height: whole pixels that equal the bar and the token tier, and nothing VitePress's parseInt cannot read.
+  for (const [probe, fragment, description] of [
+    [{ raw: 'calc(var(--control-height-xl) + var(--spacing-xs))', rendered: 52, expected: 52 }, 'not whole pixels', 'a calc() that parses to NaN'],
+    [{ raw: ' 52.5px', rendered: 52, expected: 52 }, 'not whole pixels', 'a fractional length'],
+    [{ raw: '', rendered: 52, expected: 52 }, 'not whole pixels', 'a property that is not declared'],
+    [{ raw: '52px', rendered: undefined, expected: 52 }, 'no rendered height', 'a missing nav bar'],
+    [{ raw: '52px', rendered: 64, expected: 64 }, 'renders 64px tall', 'a value that stopped following the bar'],
+    [{ raw: '52px', rendered: 52, expected: 60 }, 'measures 60px', 'a stale value that drifted from the token tier'],
+  ]) {
+    const problem = navHeightProblem(probe)
+    if (!problem || !problem.includes(fragment)) {
+      throw new Error(`Layout check self-test failed: ${description} was judged ${JSON.stringify(problem)}`)
+    }
+  }
+  if (navHeightProblem({ raw: ' 52px', rendered: 52, expected: 52 }) !== null || navHeightProblem({ raw: '68px', rendered: 68.2, expected: 68 }) !== null) {
+    throw new Error('Layout check self-test failed: a nav height that equals its bar was reported')
+  }
   if (!targetedLines.some((l) => l.includes(`0 of the ${GATE_PAGES.length} gate pages`))) {
     throw new Error('Layout check self-test failed: a page outside the gate list was counted as gate coverage')
   }
@@ -3604,9 +3864,13 @@ async function main() {
       .map((task, index) => ({ task, samples: results[index]?.samples }))
       .filter(({ task, samples }) => task.kind === 'forced-colors' && samples)
       .map(({ task, samples }) => `${task.theme}: ${samples.map((s) => `${s.what} ${s.colours}`).join(', ')}`)
+    const glyphCount = tasks
+      .map((task, index) => (task.kind === 'forced-colors' ? results[index]?.glyphs : null))
+      .find((n) => typeof n === 'number') ?? 0
     console.log(
       `  forced-colors: ${FORCED_COLORS_TARGETS.length} label(s) measured as pixels in ` +
-        `${FORCED_COLORS_THEMES.join(' and ')}, none lost to the backplate (distinct colours — ${measured.join('; ')}).`,
+        `${FORCED_COLORS_THEMES.join(' and ')}, none lost to the backplate (distinct colours — ${measured.join('; ')}); ` +
+        `${glyphCount} active masked glyph(s) read in each, every one visible and in its own system ink.`,
     )
   }
   if (selection.withSearchDialog) {

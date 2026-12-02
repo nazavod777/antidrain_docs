@@ -5,7 +5,7 @@ description: Step-by-step guide through the workspace to rescue wallet assets.
 
 # Quick Start
 
-This guide shows the simplest path through the workspace: `https://antidrain.me/workspace`.
+This guide shows the simplest path through the workspace: `https://www.antidrain.me/workspace`.
 
 If this is your first time, read [Before You Start](/en/prepare) first: it covers creating the wallet for your safe address, finding the network, and getting the gas coin. On top of gas, the site takes up to 20% of each token or native withdrawal, and some methods are charged at $5 per unit; the percentage is the most taken from one transfer and the amounts shown are calculated rather than measured, so see [Service Fees](/en/service-fees).
 
@@ -33,7 +33,7 @@ Make sure the correct network is selected. If you need another network, use the 
 
 ![The site header: the network selector with the current network, its coin and a MEV PROTECTED mark on the left, the block number and gas price next to it, and the advanced-mode and EN/RU language toggles on the right.](/screenshots/en/04-header.webp)
 
-The **MEV PROTECTED** mark beside the network name means its RPC keeps your transaction out of the public queue. The mark is on the closed selector, so you can see it without opening the list — why it matters is in [How Your Wallet Was Compromised](/en/wallet-compromised). No mark means the network runs through an ordinary RPC.
+The **MEV PROTECTED** mark beside the network name means the preset's default connection keeps your transaction out of the public queue — through private routing or because the network has no public mempool. The mark is on the closed selector, so you can see it without opening the list — why it matters is in [How Your Wallet Was Compromised](/en/wallet-compromised). No mark — or switching to **Your own RPC address** — means what bots can see depends on that network and node.
 
 Network checking is mandatory. If tokens are on one network and the site is set to another, that transaction will not rescue those tokens.
 
@@ -58,7 +58,7 @@ The **Advice** box then recommends a method and says why. Choose one under **How
 ![The What to rescue step: the wallet with its Find assets and Add by hand buttons, the Advice box, and the four method cards, each with a short description underneath.](/screenshots/en/03-assets.webp)
 
 - **Remove delegation**
-- **Transfer assets**
+- **Transaction builder**
 - **Transfer by signature (Permit)**
 - **Withdraw from protocols (DeBank)**
 
@@ -67,7 +67,7 @@ If you are not sure which one fits, the recommendation is the place to start, an
 A simple guide:
 
 - The wallet is delegated and there is nothing to move: Remove delegation
-- Tokens, NFTs or coins to move: Transfer assets
+- Tokens, NFTs or coins to move: Transaction builder
 - The token accepts a signed permit: Transfer by signature (Permit)
 - Deposits in DeFi protocols that DeBank lists: Withdraw from protocols (DeBank)
 

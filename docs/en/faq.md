@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Frequently asked questions about AntiDrain, wallet recovery, and rescue operations.
+description: Answers about AntiDrain — what it can and cannot recover, keys, the gas wallet, EIP-7702 delegation, Permit and simulation.
 ---
 
 # FAQ
@@ -9,9 +9,13 @@ description: Frequently asked questions about AntiDrain, wallet recovery, and re
 
 No. AntiDrain does not monitor wallets and does not block transactions automatically. You prepare and send every rescue yourself.
 
+## Can AntiDrain recover funds that were already stolen? {#already-stolen}
+
+No. AntiDrain can only move what is still on the compromised wallet at the moment you send. It cannot reverse a confirmed transaction, trace the thief or bring back anything that has already left the wallet. If a drainer empties the wallet the moment funds arrive, the rescue can fail; see [How Your Wallet Was Compromised](/en/wallet-compromised).
+
 ## I am completely new. Where should I start?
 
-Start with a new wallet for your safe address and `https://antidrain.me/workspace`. Select the network, add the compromised wallet, choose one clear method, create a gas wallet, run the simulation on the **Check** step, and do not send until you understand the summary.
+Start with a new wallet for your safe address and `https://www.antidrain.me/workspace`. Select the network, add the compromised wallet, choose one clear method, create a gas wallet, run the simulation on the **Check** step, and do not send until you understand the summary.
 
 ## Do my keys leave the browser?
 

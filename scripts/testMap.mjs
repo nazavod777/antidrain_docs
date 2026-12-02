@@ -102,7 +102,7 @@ export const SCRIPTS = [
       "docs/.vitepress/theme/light.css",
       "docs/.vitepress/theme/vp-bridge.css",
     ],
-    covers: "every text/surface pair in both themes against WCAG, including VitePress's hover and search states, read from the active declarations of tokens.css, light.css and vp-bridge.css; and light.css held to the site's Light palette vendored in tokens.css, at rest and under prefers-contrast; and the forced-colours map held to win the cascade (specificity, then source order) in every state of the document element, for the vendored site rule and for light.css, and each winning forced value held to the canonical map's own (an override painting Canvas on Canvas fails)",
+    covers: "every text/surface pair in both themes against WCAG, including VitePress's hover and search states, the brand button's CTA ink in its three states, the theme switch's border and knob ring, read from the active declarations of tokens.css, light.css and vp-bridge.css; and light.css held to the site's Light palette vendored in tokens.css, at rest and under prefers-contrast; and the forced-colours map held to win the cascade (specificity, then source order) in every state of the document element, for the vendored site rule and for light.css, and each winning forced value held to the canonical map's own (an override painting Canvas on Canvas fails)",
     cost: "~0.1 s",
   },
   {
@@ -162,7 +162,7 @@ export const SCRIPTS = [
     selfTests: true,
     inBuild: true,
     implements: "docs/.vitepress/scripts/check-layout.mjs",
-    covers: "a real browser over every page URL in dist/, eight page sessions at a time (the widths of one page in one theme share one page load, reloaded only when a width opened the mobile drawer): the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets, axe at 390 and 1440 in both themes, console errors, reduced motion, forced colours read as decoded pixels, the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits",
+    covers: "a real browser over every page URL in dist/, eight page sessions at a time (the widths of one page in one theme share one page load, reloaded only when a width opened the mobile drawer): the ten layout types at six widths in dark and the two extremes (390, 1440) in light, because layout does not vary by palette, and every other page swept at 390/1024/1440 in dark and 390/1440 in light. Sideways scroll, touch targets (width and height, including the theme switch, search launcher, code-copy button and open search-dialog actions at 390px), `--vp-nav-height` parsed the way VitePress parses it and equal to both the rendered bar and the token-tier probe, axe at 390 and 1440 in both themes, console errors, reduced motion (the theme switch included), forced colours read as decoded pixels plus the visibility, mask and computed ink of the active sampled masked glyphs (search lens, active switch icon, header CTA arrow and prose external-link probe), the open search dialog's text composited through opacity in both themes, the header's focus rings by keyboard at 390/1024/1440 in both themes, every heading permalink's accessible name against the text its heading shows, every label a screen reader hears read for the wrong language — English on a Russian page (and in the open search dialog), Russian on an English one — the header's and footer's names for the product's places against the site's, and a probe proving a mid-run failure still exits",
     cost: "~39 s, once dist exists — most of the build",
   },
   {
@@ -286,6 +286,11 @@ export const RULES = [
     prefix: "docs/.vitepress/pages.ts",
     scripts: ["check:slugs", "check:urls", "check:layout", "build"],
     why: "The one page list. config.ts and three checks import it and none keeps a second copy, so an edit here moves the sidebar, the rewrites, the URL contract and the anchor contract at once.",
+  },
+  {
+    prefix: "docs/.vitepress/discovery.ts",
+    scripts: ["check:urls", "build"],
+    why: "What crawlers and language models read: the hreflang alternates (one function feeds the page head and the sitemap), the JSON-LD graphs, the Markdown mirrors and the llms.txt pair. Pure and imported by check-urls.mjs, whose self-test proves each rule able to fail; the built output it describes only exists after the build, where check:urls reads it.",
   },
   {
     prefix: "docs/.vitepress/slugify.ts",
